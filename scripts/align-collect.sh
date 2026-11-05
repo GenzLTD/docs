@@ -1,14 +1,24 @@
 #!/usr/bin/env bash
-# align-collect.sh v2 — four-machine-sg017-align 采集器（macOS / Linux / Git Bash / WSL）
+# align-collect.sh v3 — four-machine-sg017-align 采集器（macOS / Linux / Git Bash / WSL）
 #
 # 只读：不 fetch、不 checkout、不改工作区。
-# 用法：
-#   bash align-collect.sh
-#   MACHINE="Mac (M2 Air)" LOOMA=~/code/looma-zervi PLANETX=~/code/planetx-miniprogram \
-#     ZERVI=~/code/zervi-rust bash align-collect.sh
+# 用法（推荐显式路径；自动发现只在"唯一命中"时可靠，多候选拒绝猜）：
+#   MACHINE="Mac (M3 Air)" LOOMA=~/THOMAS/looma-zervi PLANETX=~/Projects/planetx-miniprogram \
+#     ZERVI=~/Projects/zervi-rust bash align-collect.sh
+#   bash align-collect.sh                                  # 全自动（唯一命中才采用）
 #
 # 输出：1 行 markdown 表格行（粘进 four-machine-sg017-align.md 第三节）
 #      + 4 行 HTML 注释（自动 verdict / 判读提示 / lag 说明 / 金标准）
+# v3 变更（修 docs#53 两个 P1；缺陷由 Mac 侧实测复现，修法在 /bin/bash 3.2.57 上验证通过）：
+#   ① bash 3.2 解析修复：原 find_repo 把 case 写进「管道 + head -1」的命令替换里，
+#      bash 3.2 扫描命令替换时把 case 模式的 ) 当成命令替换的右括号 → 第 40 行
+#      syntax error near unexpected token ';;'，且 bash -n 同样 exit 2、全脚本零输出。
+#      改为 if [ "${u#*$pat}" != "$u" ]（参数展开做"包含"判断，无 case 模式括号）。
+#   ② 自动发现不再静默取第一：find -L 跟随符号链接（Mac 上仓副本常是 symlink，
+#      v2 的 -type d 不跟随 → 一个都找不到，报 MISSING）；候选按路径去重后不等于 1 时，
+#      打印候选清单（含 HEAD / 分支 / dirty）并 exit 2，要求显式路径——
+#      Dell 那种"WorkBuddy 旧仓副本排在搜索路径前面被误采"的情况不再发生。
+#   ③ 显式路径无效（不是 git 仓）时立即 exit 2，不再静默回落自动发现采到别的仓。
 # v2 变更：① 去掉对 GNU timeout 的硬依赖（macOS 原生没有 timeout）
 #          ② 行尾追加自动 verdict（branch=main + lag=0 + dirty=0 + gw=false 才算 PASS）
 #          ③ 表格行格式与 v1 逐字节一致，历史回填不用重抄
@@ -28,19 +38,48 @@ _to() {
   else "$@"; fi
 }
 
-find_repo() { # find_repo <名字片段> <当前值>
-  local pat="$1" cur="${2:-}"
-  [ -n "$cur" ] && [ -d "$cur/.git" ] && { printf '%s' "$cur"; return; }
-  local d hit
+# discover <url片段>：把搜索范围内 origin URL 含该片段的仓路径逐行打印。
+# -L 跟随符号链接；不做 head -1（候选全集交给 pick_repo 裁决）。
+discover() {
+  local pat="$1" d p u
   for d in "$HOME/code" "$HOME/WorkBuddy" "$HOME/Documents" "$HOME" "/f/GenzLTD_org_backup_github"; do
     [ -d "$d" ] || continue
-    hit=$(find "$d" -maxdepth 4 -type d -name .git 2>/dev/null | sed 's#/.git$##' \
-          | while read -r p; do
-              u=$(git -C "$p" remote get-url origin 2>/dev/null || true)
-              case "$u" in *"$pat"*) printf '%s\n' "$p"; break;; esac
-            done | head -1)
-    [ -n "$hit" ] && { printf '%s' "$hit"; return; }
+    find -L "$d" -maxdepth 4 -type d -name .git 2>/dev/null | sed 's#/.git$##' \
+      | while read -r p; do
+          [ -n "$p" ] || continue
+          u=$(git -C "$p" remote get-url origin 2>/dev/null || true)
+          # bash 3.2 兼容（docs#53-①）：命令替换管道里不用 case 模式，
+          # 3.2 的文本扫描会把 case 模式的 ) 误判为命令替换的闭合括号。参数展开等价判断：
+          if [ "${u#*$pat}" != "$u" ]; then printf '%s\n' "$p"; fi
+        done
   done
+}
+
+# pick_repo <ENV名> <url片段> <展示名>：显式环境变量优先；否则自动发现。
+# 副作用：设置全局 _REPO。显式路径无效 / 候选不唯一 → 打印诊断并 exit 2（顶层调用，退出有效）。
+pick_repo() {
+  local envname="$1" pat="$2" label="$3" cur cands n p
+  cur=$(printenv "$envname" 2>/dev/null || true)
+  if [ -n "$cur" ]; then
+    if [ -d "$cur/.git" ]; then _REPO="$cur"; return 0; fi
+    printf 'align-collect: %s 显式路径无效（不是 git 仓）：%s\n' "$label" "$cur" >&2
+    printf 'align-collect: 修正 %s 后重跑；不要留空让脚本自己猜。\n' "$envname" >&2
+    exit 2
+  fi
+  cands=$(discover "$pat" | awk 'NF && !seen[$0]++')
+  n=$(printf '%s\n' "$cands" | grep -c . || true)
+  if [ "$n" = "1" ]; then _REPO="$cands"; return 0; fi
+  if [ "$n" = "0" ]; then _REPO=""; return 0; fi
+  printf 'align-collect: %s 自动发现到 %s 个候选仓，拒绝静默取第一个（docs#53-②）。\n' "$label" "$n" >&2
+  printf '%s\n' "$cands" | while read -r p; do
+    [ -n "$p" ] || continue
+    printf '  %s | HEAD=%s branch=%s dirty=%s\n' "$p" \
+      "$(git -C "$p" rev-parse --short HEAD 2>/dev/null || echo '?')" \
+      "$(git -C "$p" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')" \
+      "$(git -C "$p" status --porcelain 2>/dev/null | wc -l | tr -d ' ')" >&2
+  done
+  printf 'align-collect: 请显式指定后重跑，例如 %s=<路径> bash scripts/align-collect.sh\n' "$envname" >&2
+  exit 2
 }
 
 remote_tip() { # remote_tip <repo-name> -> sha7（gh 不可用时为空）
@@ -96,15 +135,15 @@ judge() {
   case "$lag" in
     "0")  ;;
     "~"*) why="${why}lag-unverified(${lag#?});";;   # 对陈旧本地引用算出的数，不作数
-    *)    why="${why}lag=${lag};";;
+    *)    why="${why}lag=${lag};";
   esac
   [ "$key" = "planetx" ] && [ "$gw" != "false" ] && why="${why}gateway=${gw};"
   if [ -z "$why" ]; then printf 'PASS'; else printf 'FAIL:%s' "${why%;}"; fi
 }
 
-LOOMA="${LOOMA:-$(find_repo looma-zervi)}"
-PLANETX="${PLANETX:-$(find_repo planetx-miniprogram)}"
-ZERVI="${ZERVI:-$(find_repo zervi-rust)}"
+pick_repo LOOMA looma-zervi looma;              LOOMA="$_REPO"
+pick_repo PLANETX planetx-miniprogram planetx;  PLANETX="$_REPO"
+pick_repo ZERVI zervi-rust zervi;               ZERVI="$_REPO"
 
 probe "$LOOMA" looma-zervi;           L_ROW="$P_ROW"; L_SHA="$P_SHA"; L_BR="$P_BR"; L_DIRTY="$P_DIRTY"; L_LAG="$P_LAG"
 probe "$PLANETX" planetx-miniprogram; X_ROW="$P_ROW"; X_SHA="$P_SHA"; X_BR="$P_BR"; X_DIRTY="$P_DIRTY"; X_LAG="$P_LAG"

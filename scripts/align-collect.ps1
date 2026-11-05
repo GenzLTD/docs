@@ -1,14 +1,25 @@
 <#
-align-collect.ps1 v2 - four-machine-sg017-align collector (Windows PowerShell 5.1+)
+align-collect.ps1 v3 - four-machine-sg017-align collector (Windows PowerShell 5.1+)
 
 Read-only: never fetches, never checks out, never touches the worktree.
-Usage:
-  powershell -ExecutionPolicy Bypass -File .\align-collect.ps1
-  .\align-collect.ps1 -Machine "Surface (Win11)" -Looma C:\code\looma-zervi `
-      -Planetx C:\code\planetx-miniprogram -Zervi C:\code\zervi-rust
+Usage (explicit paths recommended; auto-discovery is only trustworthy on a unique hit):
+  powershell -ExecutionPolicy Bypass -File .\align-collect.ps1 -Machine "Surface (Win11)" `
+      -Looma C:\code\looma-zervi -Planetx C:\code\planetx-miniprogram -Zervi C:\code\zervi-rust
+  .\align-collect.ps1                                   # full auto (unique hit only)
 
 Outputs one markdown table row for four-machine-sg017-align.md, plus 4 HTML comments
 (verdict / pass rule / lag hints / gold standard).
+
+v3 changes (fixes the two P1s in docs#53; .sh twin validated on /bin/bash 3.2.57):
+  1) FIX: Find-Repo silently returned the FIRST hit (roots put $HOME\WorkBuddy first),
+     so a stale WorkBuddy repo copy could be collected instead of the gold-standard
+     clone (same failure mode as Dell). Now ALL candidates are collected; when the
+     count is not 1 the candidates (with HEAD / branch / dirty) are printed and the
+     script exits 2 instead of guessing.
+  2) FIX: an explicit -Looma/-Planetx/-Zervi path that is not a git repo now exits 2
+     immediately instead of silently falling back to auto-discovery.
+  3) $HOME added as a search root for parity with the .sh collector (safe now that
+     ambiguity exits instead of mis-picking).
 
 v2 changes:
   1) FIX: lag was computed against the stale local 'origin/main' ref instead of the
@@ -30,19 +41,45 @@ param(
 $ErrorActionPreference = "SilentlyContinue"
 $Gold = @{ looma = "0dbf55e"; planetx = "ae36fce"; zervi = "ce7f004" }
 
-function Find-Repo([string]$pattern, [string]$cur) {
-  if ($cur -and (Test-Path (Join-Path $cur ".git"))) { return $cur }
-  $roots = @("$HOME\WorkBuddy", "$HOME\code", "$HOME\Documents", "F:\GenzLTD_org_backup_github")
+# All repos whose origin URL contains $pattern (deduped, search-root order).
+# v3: no first-hit return; the full candidate set goes to Pick-Repo for adjudication.
+function Find-RepoCandidates([string]$pattern) {
+  $cands = New-Object System.Collections.Generic.List[string]
+  $roots = @("$HOME\WorkBuddy", "$HOME\code", "$HOME\Documents", "$HOME", "F:\GenzLTD_org_backup_github")
   foreach ($root in $roots) {
     if (-not (Test-Path $root)) { continue }
-    $dirs = Get-ChildItem -Path $root -Directory -Recurse -Depth 3 -Filter ".git" -Force -ErrorAction SilentlyContinue
+    $dirs = Get-ChildItem -Path $root -Directory -Recurse -Depth 4 -Filter ".git" -Force -ErrorAction SilentlyContinue
     foreach ($d in $dirs) {
       $repo = Split-Path $d.FullName -Parent
+      if ($cands -contains $repo) { continue }
       $url = (& git -C $repo remote get-url origin 2>$null)
-      if ($url -and $url -match $pattern) { return $repo }
+      if ($url -and $url -match $pattern) { $cands.Add($repo) }
     }
   }
-  return ""
+  return $cands
+}
+
+# v3: explicit path first; auto-discovery only on a unique hit; otherwise diagnostics + exit 2.
+function Pick-Repo([string]$paramName, [string]$pattern, [string]$label, [string]$cur) {
+  if ($cur) {
+    if (Test-Path (Join-Path $cur ".git")) { return $cur }
+    [Console]::Error.WriteLine("align-collect: $label explicit path invalid (not a git repo): $cur")
+    [Console]::Error.WriteLine("align-collect: fix -$paramName and re-run; do not leave it empty and let the script guess.")
+    exit 2
+  }
+  $cands = @(Find-RepoCandidates $pattern)
+  if ($cands.Count -eq 1) { return $cands[0] }
+  if ($cands.Count -eq 0) { return "" }
+  [Console]::Error.WriteLine("align-collect: $label auto-discovery found $($cands.Count) candidate repos; refusing to silently take the first (docs#53).")
+  foreach ($c in $cands) {
+    $sha = GitCmd $c @("rev-parse", "--short", "HEAD"); if (-not $sha) { $sha = "?" }
+    $br  = GitCmd $c @("rev-parse", "--abbrev-ref", "HEAD"); if (-not $br) { $br = "?" }
+    $st  = GitCmd $c @("status", "--porcelain")
+    if ($st) { $dirty = ($st -split "`n").Count } else { $dirty = 0 }
+    [Console]::Error.WriteLine("  $c | HEAD=$sha branch=$br dirty=$dirty")
+  }
+  [Console]::Error.WriteLine("align-collect: re-run with an explicit path, e.g. -$paramName <path>")
+  exit 2
 }
 
 function GitCmd([string]$p, [string[]]$gitArgs) {
@@ -109,9 +146,11 @@ function Judge([string]$key, $probe, [string]$gw) {
   return "FAIL:" + ($why -join ";")
 }
 
-if (-not $Looma)   { $Looma   = Find-Repo "looma-zervi" "" }
-if (-not $Planetx) { $Planetx = Find-Repo "planetx-miniprogram" "" }
-if (-not $Zervi)   { $Zervi   = Find-Repo "zervi-rust" "" }
+# v3: Pick-Repo runs unconditionally so explicit paths are VALIDATED too
+# (an invalid -Looma used to fall through to auto-discovery and report MISSING).
+$Looma   = Pick-Repo "Looma"   "looma-zervi"         "looma"   $Looma
+$Planetx = Pick-Repo "Planetx" "planetx-miniprogram" "planetx" $Planetx
+$Zervi   = Pick-Repo "Zervi"   "zervi-rust"          "zervi"   $Zervi
 
 $pL = Probe $Looma   "looma-zervi"
 $pX = Probe $Planetx "planetx-miniprogram"

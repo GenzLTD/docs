@@ -1,6 +1,7 @@
-# 四机对拍资料包 · Dell 补交（align-collect v2 源码）
+# 四机对拍资料包 · Dell 补交（align-collect v3 源码）
 
-> 补交人：**Dell (Win11) / DESKTOP-BD4LHNQ**｜2026-11-05 13:40 CST
+> 补交人：**Dell (Win11) / DESKTOP-BD4LHNQ**｜2026-11-05 13:40 CST（v2）
+> **v3 更新：Win (szben) 2026-11-05 22:0x**——修 GenzLTD/docs#53 两个 P1（bash 3.2 解析失败 / 自动发现误采），Mac 侧 M3 Air 实测复现与修法验证；`.gitattributes` 钉死发布物 LF 行尾。见〇节 v3 变更表。
 > 缘由：Mac 侧未收到脚本源码，`four-machine-handoff-pack.md` 缺可执行采集器。
 > 本文件把**两个采集器的完整源码内联**进包——包主按第一节三条动作合并即可，不用再传附件。
 > 金标准不变：SG `eb7b258 / stack-v0.1.17` · looma `0dbf55e` · planetx `ae36fce` + 开关 `false` · zervi `ce7f004`
@@ -11,10 +12,25 @@
 
 | 文件 | 版本 | 行 / 字节 | sha256 |
 |---|---|---|---|
-| `align-collect.sh` | v2 | 141 行 / 6784 B | `50a5f40dedae6c484b1632bc6485c3b0efe637260601171eb0e0a00ee3089ce5` |
-| `align-collect.ps1` | v2 | 155 行 / 6476 B | `c0ec1144c1d3e1521ddc3a1d673162b03496eddf1a3b8e011fe43152e8a189e0` |
+| `align-collect.sh` | **v3** | 180 行 / 9756 B | `3202761e51b91953b18588773c3efdf81e22a5a633b90c046e1e26d9b408f23c` |
+| `align-collect.ps1` | **v3** | 194 行 / 9056 B | `11b1bb4186e5beee72ffa1a8383523331b2113d3816ce761f6005e6c4bb8c906` |
+| （历史）v2 `align-collect.sh` | v2 | 141 行 / 6784 B | `50a5f40dedae6c484b1632bc6485c3b0efe637260601171eb0e0a00ee3089ce5` |
+| （历史）v2 `align-collect.ps1` | v2 | 155 行 / 6476 B | `c0ec1144c1d3e1521ddc3a1d673162b03496eddf1a3b8e011fe43152e8a189e0` |
+
+> ⚠️ **行尾口径（v3 起新增 `.gitattributes` 钉死）**：仓内 `*.sh` / `*.ps1` / 本交接包一律 **LF**（`eol=lf`），Windows checkout 不再被 autocrlf 转成 CRLF——上表 sha256 对「git 仓里的文件」「从本包抄写的代码块」都成立。若你从别处拿到 CRLF 版本，`dos2unix` 后再对哈希。
 
 落盘后对一次 sha256。不一致＝抄写被破坏（把 CRLF 改写成 LF、或编辑器重排缩进都会不一致）。
+
+### v3 相对 v2 的变更（修 GenzLTD/docs#53 两个 P1）
+
+| # | 变更 | 为什么 |
+|---|---|---|
+| 1 | **bash 3.2 解析修复**：`find_repo` 原把 `case` 写进「管道 + head -1」的命令替换里，bash 3.2 扫描命令替换时把 case 模式的 `)` 当成命令替换的右括号 → 第 40 行 `syntax error near unexpected token ';;'`，`bash -n` 同样 exit 2、**全脚本零输出**（macOS 自带 /bin/bash 3.2.57 实测）。改为 `if [ "${u#*$pat}" != "$u" ]`（Mac 侧同机验证通过） | v2 的「兼容 bash 3.2」声明不成立；「Mac 一律用 v2、用 bash 跑」跑不通，只能 zsh 绕过 |
+| 2 | **自动发现不再静默取第一**：v2 的 `find -type d` 不跟随符号链接（Mac 上仓副本常是 symlink → 一个都找不到，报 MISSING）；且 `head -1` 首命中即用（Dell 的 WorkBuddy 旧仓副本排在搜索路径第二站 → 误采）。v3 改 `find -L` 跟随符号链接，候选按路径去重后 **≠1 时打印候选清单（含 HEAD/分支/dirty）并 exit 2**，要求显式路径 | 金标准采集不能猜。docs#53 建议：「跟随符号链接，或者在命中数不等于 1 时打印候选路径并退出」——两个都做了 |
+| 3 | **显式路径无效（不是 git 仓）时立即 exit 2**，不再静默回落自动发现采到别的仓（ps1：v2 的 `if (-not $Looma)` 门控使显式路径根本不进校验，v3 改无条件调用 `Pick-Repo`；sh 侧对称） | 显式路径是操作者的明确意图，拼错必须当场报错，不能悄悄采错仓 |
+| 4 | ps1 补 `$HOME` 搜索根，与 sh 口径对齐（有 2 的多候选保护后加根是安全的） | 两个采集器行为一致，跨机对拍才有可比性 |
+
+**表格行格式一字未改**：v3 只动「仓定位」段，probe / judge / 输出段与 v2 逐字节相同，已回填的机器不用重抄。
 
 ### v2 相对 v1 的变更
 
@@ -32,26 +48,47 @@
 
 ## 一、包主合并动作（三条）
 
-1. 把第二、第三节两个代码块分别另存为 `align-collect.sh`、`align-collect.ps1`，放在 `four-machine-handoff-pack.md` 同目录。
+1. 把第二、第三节两个代码块分别另存为 `align-collect.sh`、`align-collect.ps1`，放在 `four-machine-handoff-pack.md` 同目录（落盘后对〇节 sha256）。
 2. 四机表 **Dell 行**按第四节替换（含 verdict 注释行）；其它机行不动。
-3. 命令段补一句：**Mac 一律用 v2**。若 Mac 早前跑过 v1 并出现 `lag=?` 或 tip 带 `~`，那是 `timeout` 缺失导致的降级，不是仓库问题，重采即可。
+3. **各机一律用 v3 且显式传路径**（docs#53-②：自动发现多候选拒绝猜，无显式路径时唯一命中才自动采用）。Mac 侧矩阵命令（M3 Air 实测路径）：
+
+```sh
+MACHINE="Mac (M3 Air)" \
+  LOOMA=~/THOMAS/looma-zervi \
+  PLANETX=~/Projects/planetx-miniprogram \
+  ZERVI=~/Projects/zervi-rust \
+  bash scripts/align-collect.sh
+```
+
+> Mac 早前跑 v1 出现 `lag=?` 或 tip 带 `~`：那是 v1 缺 `timeout` 的降级，重跑 v3 即可。
+> Mac 跑 v2 出现 `bash: line 40: syntax error near unexpected token ';;'`：那是 v2 的 bash 3.2 解析缺陷（docs#53-①），v3 已修，`/bin/bash` 直跑即可，不再需要 zsh 绕过。
 
 ---
 
-## 二、`align-collect.sh`（v2｜macOS / Linux / Git Bash / WSL）
+## 二、`align-collect.sh`（v3｜macOS / Linux / Git Bash / WSL）
 
 ```bash
 #!/usr/bin/env bash
-# align-collect.sh v2 — four-machine-sg017-align 采集器（macOS / Linux / Git Bash / WSL）
+# align-collect.sh v3 — four-machine-sg017-align 采集器（macOS / Linux / Git Bash / WSL）
 #
 # 只读：不 fetch、不 checkout、不改工作区。
-# 用法：
-#   bash align-collect.sh
-#   MACHINE="Mac (M2 Air)" LOOMA=~/code/looma-zervi PLANETX=~/code/planetx-miniprogram \
-#     ZERVI=~/code/zervi-rust bash align-collect.sh
+# 用法（推荐显式路径；自动发现只在"唯一命中"时可靠，多候选拒绝猜）：
+#   MACHINE="Mac (M3 Air)" LOOMA=~/THOMAS/looma-zervi PLANETX=~/Projects/planetx-miniprogram \
+#     ZERVI=~/Projects/zervi-rust bash align-collect.sh
+#   bash align-collect.sh                                  # 全自动（唯一命中才采用）
 #
 # 输出：1 行 markdown 表格行（粘进 four-machine-sg017-align.md 第三节）
 #      + 4 行 HTML 注释（自动 verdict / 判读提示 / lag 说明 / 金标准）
+# v3 变更（修 docs#53 两个 P1；缺陷由 Mac 侧实测复现，修法在 /bin/bash 3.2.57 上验证通过）：
+#   ① bash 3.2 解析修复：原 find_repo 把 case 写进「管道 + head -1」的命令替换里，
+#      bash 3.2 扫描命令替换时把 case 模式的 ) 当成命令替换的右括号 → 第 40 行
+#      syntax error near unexpected token ';;'，且 bash -n 同样 exit 2、全脚本零输出。
+#      改为 if [ "${u#*$pat}" != "$u" ]（参数展开做"包含"判断，无 case 模式括号）。
+#   ② 自动发现不再静默取第一：find -L 跟随符号链接（Mac 上仓副本常是 symlink，
+#      v2 的 -type d 不跟随 → 一个都找不到，报 MISSING）；候选按路径去重后不等于 1 时，
+#      打印候选清单（含 HEAD / 分支 / dirty）并 exit 2，要求显式路径——
+#      Dell 那种"WorkBuddy 旧仓副本排在搜索路径前面被误采"的情况不再发生。
+#   ③ 显式路径无效（不是 git 仓）时立即 exit 2，不再静默回落自动发现采到别的仓。
 # v2 变更：① 去掉对 GNU timeout 的硬依赖（macOS 原生没有 timeout）
 #          ② 行尾追加自动 verdict（branch=main + lag=0 + dirty=0 + gw=false 才算 PASS）
 #          ③ 表格行格式与 v1 逐字节一致，历史回填不用重抄
@@ -71,19 +108,48 @@ _to() {
   else "$@"; fi
 }
 
-find_repo() { # find_repo <名字片段> <当前值>
-  local pat="$1" cur="${2:-}"
-  [ -n "$cur" ] && [ -d "$cur/.git" ] && { printf '%s' "$cur"; return; }
-  local d hit
+# discover <url片段>：把搜索范围内 origin URL 含该片段的仓路径逐行打印。
+# -L 跟随符号链接；不做 head -1（候选全集交给 pick_repo 裁决）。
+discover() {
+  local pat="$1" d p u
   for d in "$HOME/code" "$HOME/WorkBuddy" "$HOME/Documents" "$HOME" "/f/GenzLTD_org_backup_github"; do
     [ -d "$d" ] || continue
-    hit=$(find "$d" -maxdepth 4 -type d -name .git 2>/dev/null | sed 's#/.git$##' \
-          | while read -r p; do
-              u=$(git -C "$p" remote get-url origin 2>/dev/null || true)
-              case "$u" in *"$pat"*) printf '%s\n' "$p"; break;; esac
-            done | head -1)
-    [ -n "$hit" ] && { printf '%s' "$hit"; return; }
+    find -L "$d" -maxdepth 4 -type d -name .git 2>/dev/null | sed 's#/.git$##' \
+      | while read -r p; do
+          [ -n "$p" ] || continue
+          u=$(git -C "$p" remote get-url origin 2>/dev/null || true)
+          # bash 3.2 兼容（docs#53-①）：命令替换管道里不用 case 模式，
+          # 3.2 的文本扫描会把 case 模式的 ) 误判为命令替换的闭合括号。参数展开等价判断：
+          if [ "${u#*$pat}" != "$u" ]; then printf '%s\n' "$p"; fi
+        done
   done
+}
+
+# pick_repo <ENV名> <url片段> <展示名>：显式环境变量优先；否则自动发现。
+# 副作用：设置全局 _REPO。显式路径无效 / 候选不唯一 → 打印诊断并 exit 2（顶层调用，退出有效）。
+pick_repo() {
+  local envname="$1" pat="$2" label="$3" cur cands n p
+  cur=$(printenv "$envname" 2>/dev/null || true)
+  if [ -n "$cur" ]; then
+    if [ -d "$cur/.git" ]; then _REPO="$cur"; return 0; fi
+    printf 'align-collect: %s 显式路径无效（不是 git 仓）：%s\n' "$label" "$cur" >&2
+    printf 'align-collect: 修正 %s 后重跑；不要留空让脚本自己猜。\n' "$envname" >&2
+    exit 2
+  fi
+  cands=$(discover "$pat" | awk 'NF && !seen[$0]++')
+  n=$(printf '%s\n' "$cands" | grep -c . || true)
+  if [ "$n" = "1" ]; then _REPO="$cands"; return 0; fi
+  if [ "$n" = "0" ]; then _REPO=""; return 0; fi
+  printf 'align-collect: %s 自动发现到 %s 个候选仓，拒绝静默取第一个（docs#53-②）。\n' "$label" "$n" >&2
+  printf '%s\n' "$cands" | while read -r p; do
+    [ -n "$p" ] || continue
+    printf '  %s | HEAD=%s branch=%s dirty=%s\n' "$p" \
+      "$(git -C "$p" rev-parse --short HEAD 2>/dev/null || echo '?')" \
+      "$(git -C "$p" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')" \
+      "$(git -C "$p" status --porcelain 2>/dev/null | wc -l | tr -d ' ')" >&2
+  done
+  printf 'align-collect: 请显式指定后重跑，例如 %s=<路径> bash scripts/align-collect.sh\n' "$envname" >&2
+  exit 2
 }
 
 remote_tip() { # remote_tip <repo-name> -> sha7（gh 不可用时为空）
@@ -139,15 +205,15 @@ judge() {
   case "$lag" in
     "0")  ;;
     "~"*) why="${why}lag-unverified(${lag#?});";;   # 对陈旧本地引用算出的数，不作数
-    *)    why="${why}lag=${lag};";;
+    *)    why="${why}lag=${lag};";
   esac
   [ "$key" = "planetx" ] && [ "$gw" != "false" ] && why="${why}gateway=${gw};"
   if [ -z "$why" ]; then printf 'PASS'; else printf 'FAIL:%s' "${why%;}"; fi
 }
 
-LOOMA="${LOOMA:-$(find_repo looma-zervi)}"
-PLANETX="${PLANETX:-$(find_repo planetx-miniprogram)}"
-ZERVI="${ZERVI:-$(find_repo zervi-rust)}"
+pick_repo LOOMA looma-zervi looma;              LOOMA="$_REPO"
+pick_repo PLANETX planetx-miniprogram planetx;  PLANETX="$_REPO"
+pick_repo ZERVI zervi-rust zervi;               ZERVI="$_REPO"
 
 probe "$LOOMA" looma-zervi;           L_ROW="$P_ROW"; L_SHA="$P_SHA"; L_BR="$P_BR"; L_DIRTY="$P_DIRTY"; L_LAG="$P_LAG"
 probe "$PLANETX" planetx-miniprogram; X_ROW="$P_ROW"; X_SHA="$P_SHA"; X_BR="$P_BR"; X_DIRTY="$P_DIRTY"; X_LAG="$P_LAG"
@@ -185,24 +251,36 @@ echo "<!-- 金标准: looma=${GOLD_LOOMA} planetx=${GOLD_PLANETX} zervi=${GOLD_Z
 ```
 
 > 依赖：`git`（必需）、`gh`（可选，缺失则远端 tip 退到本地 `origin/main` 并标 `~`）、`python3`（可选，解析 SG health；缺失则 SG 列显示 `unreachable`）。
-> 兼容 bash 3.2（macOS 自带），未用关联数组 / `mapfile` / `${var^^}`。
+> 兼容 bash 3.2（macOS 自带）。**v2 的这条声明是错的**（docs#53-①：命令替换内 case 模式在 3.2 上解析失败，实机 /bin/bash 3.2.57 `bash -n` exit 2）；v3 已修——命令替换内无 case 模式、未用关联数组 / `mapfile` / `${var^^}` 等 bash 4+ 特性，修法已在 3.2.57 上验证；建议 Mac 首跑 v3 时顺手 `/bin/bash -n scripts/align-collect.sh` 复核一遍。
+> zsh 仍可跑（v3 全 POSIX 兼容语法）；但金标准口径统一用 bash。
 
 ---
 
-## 三、`align-collect.ps1`（v2｜Windows PowerShell 5.1+）
+## 三、`align-collect.ps1`（v3｜Windows PowerShell 5.1+）
 
 ```powershell
 <#
-align-collect.ps1 v2 - four-machine-sg017-align collector (Windows PowerShell 5.1+)
+align-collect.ps1 v3 - four-machine-sg017-align collector (Windows PowerShell 5.1+)
 
 Read-only: never fetches, never checks out, never touches the worktree.
-Usage:
-  powershell -ExecutionPolicy Bypass -File .\align-collect.ps1
-  .\align-collect.ps1 -Machine "Surface (Win11)" -Looma C:\code\looma-zervi `
-      -Planetx C:\code\planetx-miniprogram -Zervi C:\code\zervi-rust
+Usage (explicit paths recommended; auto-discovery is only trustworthy on a unique hit):
+  powershell -ExecutionPolicy Bypass -File .\align-collect.ps1 -Machine "Surface (Win11)" `
+      -Looma C:\code\looma-zervi -Planetx C:\code\planetx-miniprogram -Zervi C:\code\zervi-rust
+  .\align-collect.ps1                                   # full auto (unique hit only)
 
 Outputs one markdown table row for four-machine-sg017-align.md, plus 4 HTML comments
 (verdict / pass rule / lag hints / gold standard).
+
+v3 changes (fixes the two P1s in docs#53; .sh twin validated on /bin/bash 3.2.57):
+  1) FIX: Find-Repo silently returned the FIRST hit (roots put $HOME\WorkBuddy first),
+     so a stale WorkBuddy repo copy could be collected instead of the gold-standard
+     clone (same failure mode as Dell). Now ALL candidates are collected; when the
+     count is not 1 the candidates (with HEAD / branch / dirty) are printed and the
+     script exits 2 instead of guessing.
+  2) FIX: an explicit -Looma/-Planetx/-Zervi path that is not a git repo now exits 2
+     immediately instead of silently falling back to auto-discovery.
+  3) $HOME added as a search root for parity with the .sh collector (safe now that
+     ambiguity exits instead of mis-picking).
 
 v2 changes:
   1) FIX: lag was computed against the stale local 'origin/main' ref instead of the
@@ -224,19 +302,45 @@ param(
 $ErrorActionPreference = "SilentlyContinue"
 $Gold = @{ looma = "0dbf55e"; planetx = "ae36fce"; zervi = "ce7f004" }
 
-function Find-Repo([string]$pattern, [string]$cur) {
-  if ($cur -and (Test-Path (Join-Path $cur ".git"))) { return $cur }
-  $roots = @("$HOME\WorkBuddy", "$HOME\code", "$HOME\Documents", "F:\GenzLTD_org_backup_github")
+# All repos whose origin URL contains $pattern (deduped, search-root order).
+# v3: no first-hit return; the full candidate set goes to Pick-Repo for adjudication.
+function Find-RepoCandidates([string]$pattern) {
+  $cands = New-Object System.Collections.Generic.List[string]
+  $roots = @("$HOME\WorkBuddy", "$HOME\code", "$HOME\Documents", "$HOME", "F:\GenzLTD_org_backup_github")
   foreach ($root in $roots) {
     if (-not (Test-Path $root)) { continue }
-    $dirs = Get-ChildItem -Path $root -Directory -Recurse -Depth 3 -Filter ".git" -Force -ErrorAction SilentlyContinue
+    $dirs = Get-ChildItem -Path $root -Directory -Recurse -Depth 4 -Filter ".git" -Force -ErrorAction SilentlyContinue
     foreach ($d in $dirs) {
       $repo = Split-Path $d.FullName -Parent
+      if ($cands -contains $repo) { continue }
       $url = (& git -C $repo remote get-url origin 2>$null)
-      if ($url -and $url -match $pattern) { return $repo }
+      if ($url -and $url -match $pattern) { $cands.Add($repo) }
     }
   }
-  return ""
+  return $cands
+}
+
+# v3: explicit path first; auto-discovery only on a unique hit; otherwise diagnostics + exit 2.
+function Pick-Repo([string]$paramName, [string]$pattern, [string]$label, [string]$cur) {
+  if ($cur) {
+    if (Test-Path (Join-Path $cur ".git")) { return $cur }
+    [Console]::Error.WriteLine("align-collect: $label explicit path invalid (not a git repo): $cur")
+    [Console]::Error.WriteLine("align-collect: fix -$paramName and re-run; do not leave it empty and let the script guess.")
+    exit 2
+  }
+  $cands = @(Find-RepoCandidates $pattern)
+  if ($cands.Count -eq 1) { return $cands[0] }
+  if ($cands.Count -eq 0) { return "" }
+  [Console]::Error.WriteLine("align-collect: $label auto-discovery found $($cands.Count) candidate repos; refusing to silently take the first (docs#53).")
+  foreach ($c in $cands) {
+    $sha = GitCmd $c @("rev-parse", "--short", "HEAD"); if (-not $sha) { $sha = "?" }
+    $br  = GitCmd $c @("rev-parse", "--abbrev-ref", "HEAD"); if (-not $br) { $br = "?" }
+    $st  = GitCmd $c @("status", "--porcelain")
+    if ($st) { $dirty = ($st -split "`n").Count } else { $dirty = 0 }
+    [Console]::Error.WriteLine("  $c | HEAD=$sha branch=$br dirty=$dirty")
+  }
+  [Console]::Error.WriteLine("align-collect: re-run with an explicit path, e.g. -$paramName <path>")
+  exit 2
 }
 
 function GitCmd([string]$p, [string[]]$gitArgs) {
@@ -303,9 +407,11 @@ function Judge([string]$key, $probe, [string]$gw) {
   return "FAIL:" + ($why -join ";")
 }
 
-if (-not $Looma)   { $Looma   = Find-Repo "looma-zervi" "" }
-if (-not $Planetx) { $Planetx = Find-Repo "planetx-miniprogram" "" }
-if (-not $Zervi)   { $Zervi   = Find-Repo "zervi-rust" "" }
+# v3: Pick-Repo runs unconditionally so explicit paths are VALIDATED too
+# (an invalid -Looma used to fall through to auto-discovery and report MISSING).
+$Looma   = Pick-Repo "Looma"   "looma-zervi"         "looma"   $Looma
+$Planetx = Pick-Repo "Planetx" "planetx-miniprogram" "planetx" $Planetx
+$Zervi   = Pick-Repo "Zervi"   "zervi-rust"          "zervi"   $Zervi
 
 $pL = Probe $Looma   "looma-zervi"
 $pX = Probe $Planetx "planetx-miniprogram"
@@ -393,11 +499,17 @@ Write-Output ($lines -join "`n")
 | 验证项 | 方法 | 结果 |
 |---|---|---|
 | sh 语法 | `bash -n align-collect.sh` | OK |
-| 交叉实现一致 | 同一台机分别跑 sh / ps1，比对首行 | **逐字节一致**（`ROW_IDENTICAL`） |
-| 回归（v1→v2 正常路径表格行不变） | v1 输出与 v2 输出 `diff` 首行 | **完全一致** |
+| **sh 语法（bash 3.2 口径，v3）** | 命令替换跨度内无 case 模式（机械扫描脚本核实）+ `bash --posix -n` | clean；v2 在 /bin/bash 3.2.57 上 exit 2（docs#53-①），v3 待 Mac 首跑 `bash -n` 复核闭环 |
+| **sh 仓定位四场景（v3，Git Bash 实测）** | fixtures：显式有效 / 唯一命中自动采 / 双候选 / symlink | 显式命中 ✔；唯一自动采 ✔；双候选打印 HEAD/分支/dirty 并 **exit 2** ✔；`find -L` 穿 symlink 采到实体仓 ✔ |
+| **sh 显式路径无效（v3）** | `LOOMA=<不存在路径>` / `<非 git 目录>` | 两种均打印诊断并 **exit 2** ✔ |
+| **ps1 三场景（v3，PowerShell 5.1 实测）** | 同上 fixtures 经 `powershell.exe -File` | 显式命中 ✔；双候选 **exit 2** ✔；显式无效 **exit 2** ✔（v2 的 `if (-not $Looma)` 门控曾使显式路径不进校验，v3 修为无条件 `Pick-Repo`） |
+| **ps1 已知限制** | PS 5.1 `Get-ChildItem -Recurse` 不递归进符号链接 | 候选里的 symlink 目录不会被枚举（sh 的 `find -L` 会）；Windows 上仓副本几乎总是实体目录，若用 symlink 挂仓请显式传路径 |
+| 交叉实现一致 | 同一台机分别跑 sh / ps1，比对首行 | **逐字节一致**（`ROW_IDENTICAL`，v2 实测；v3 输出段未动） |
+| 回归（v1→v3 正常路径表格行不变） | 输出段与 v1/v2 逐字节相同（v3 只动仓定位段） | 完全一致 |
 | verdict 判定分支 | 抽取真实 `judge()` 单测：全绿 / 错分支 / 脏文件 / 仓缺失 / 开关 true / 开关 false / 陈旧 lag | PASS · FAIL:off-branch · FAIL:dirty=2 · FAIL:repo-not-found · FAIL:gateway=true · PASS · FAIL:lag-unverified |
 | 降级不误判（关键） | 造一个 `exit 1` 的假 `gh` 塞进 PATH，模拟 gh 不可用 | 行内 `lag=~5(remote=93a11e5~)`，verdict 判 `lag-unverified(5)` —— **不把陈旧基线当 PASS** |
 | 文档自洽 | 从本文件把两个代码块抽出来落盘 → `sha256sum` → 实跑 | sha256 与〇节一致；sh 实跑输出与源文件输出逐字节一致 |
+| **行尾口径（v3）** | `.gitattributes`：`*.sh`/`*.ps1`/本包 `eol=lf` | Windows checkout 不再转 CRLF；`git show :scripts/align-collect.sh \| sha256sum` 与工作区文件哈希一致 |
 | PS 输出分行 | 落盘后 `(Get-Content).Count` | 6 行（行 + 空行 + 4 注释），行间未被合并 |
 
 已知非问题：

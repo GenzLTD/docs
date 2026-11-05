@@ -1,0 +1,6 @@
+# 交接包发布物行尾口径（docs#53 v3 起）：sha256 校验链跨机可复现的前提。
+# Windows checkout 不再把 .sh/.ps1 转成 CRLF（CRLF 也会让 bash 出灵异解析问题）；
+# 交接包 .md 本身钉 LF，保证「从包里抄代码块落盘 → sha256sum」与 git blob 一致。
+*.sh text eol=lf
+*.ps1 text eol=lf
+scripts/four-machine-handoff-pack*.md text eol=lf
