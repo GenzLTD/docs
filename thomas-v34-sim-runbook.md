@@ -20,7 +20,7 @@ verdict_rule: 校验器 `verdict: PASS` 且烟测 exit 0 才算 PASS；口头 PA
 | 2 | 本地 HS256 代签成功（不碰 Supabase 云） | `token.sign` |
 | 3 | `/v1/auth/profile` 200（身份落库） | `auth.profile` |
 | 4 | `/v1/compliance/consent/grant` 200（合规闸放行） | `consent.grant` |
-| 5 | `/v1/ask` 200 且 **`intent=rag` 且 `tokens_used>0`** 且 answer 非空 | `ask.rag` |
+| 5 | `/v1/ask` 200 且 **`intent=rag` 且 `tokens_used>0`** 且 answer 非空 | `ask.rag`（校验器自动加 nonce 破答案缓存） |
 | 6 | SQLite `users.id == principal_sub`，且 `supabase_uid`/`email_hash` 非空 | `ledger.*` |
 
 外加 `scripts/smoke_servbay_money_identity.py` **exit 0**（认账认人 8 项）。
@@ -34,7 +34,9 @@ gh api repos/GenzLTD/Vultr-Genzltd/git/refs/heads/main --jq .object.sha    # eb7
 gh api repos/GenzLTD/gfcc/git/refs/heads/main --jq .object.sha             # 1474d37…
 ```
 
-每台机需要：**Python ≥3.10**、**git**、**一个 DeepSeek key**（只验第 5 条需要；烟测不需要）、约 2 GB 磁盘（venv 约 700 MB）。
+每台机需要：**Python ≥3.10**、**git**（`GenzLTD/*` 是私有仓，需本机已有 GitHub 凭据）、**一个 DeepSeek key**（只验第 5 条需要；烟测不需要）、约 2 GB 磁盘（venv 约 700 MB）。
+
+> 本手册与校验器合并前，`main` 上可能还没有；此时把 `scripts/thomas-sim-verify.py` 的地址换成分支 `docs/thomas-sim-runbook`（`git clone -b docs/thomas-sim-runbook --depth 1 ...`）。
 
 # 2. 工作目录（各机自定，*务必新建*）
 
@@ -153,15 +155,17 @@ cd ~/thomas-sim/looma-main/backend && .venv/bin/python run.py
 ## Step 7 · 跑校验器（一锤定音）
 
 ```bash
-# 从 docs 仓取脚本（真源，别用别处副本）
+# 从 docs 仓取脚本（真源，别用别处副本）；注意用 venv 的 python，系统 python3 缺依赖
 git clone --depth 1 https://github.com/GenzLTD/docs.git ~/thomas-sim/docs
-python3 ~/thomas-sim/docs/scripts/thomas-sim-verify.py \
+~/thomas-sim/looma-main/backend/.venv/bin/python \
+  ~/thomas-sim/docs/scripts/thomas-sim-verify.py \
   --backend ~/thomas-sim/looma-main/backend \
   --base-url http://127.0.0.1:5200
 ```
 
 ```powershell
 git clone --depth 1 https://github.com/GenzLTD/docs.git C:\ServBay\tmp\thomas-sim\docs
+Set-Location C:\ServBay\tmp\thomas-sim\looma-main\backend
 .venv\Scripts\python C:\ServBay\tmp\thomas-sim\docs\scripts\thomas-sim-verify.py `
   --backend C:\ServBay\tmp\thomas-sim\looma-main\backend `
   --base-url http://127.0.0.1:5200
@@ -190,6 +194,8 @@ git clone --depth 1 https://github.com/GenzLTD/docs.git C:\ServBay\tmp\thomas-si
 | 6 | `pip install` 报缺轮子 | Python 3.13 兼容问题，换 3.12 venv |
 | 7 | Mac `timeout: command not found` | bash 3.2 无 GNU 工具，本流程不依赖 |
 | 8 | PowerShell 用 `&&` 报错 | 5.1 不支持，分步执行或 `;` |
+| 9 | 同一 query 第二次跑 `tokens_used=None` | **答案缓存命中**（不是失败）；校验器默认给 query 加随机后缀，别用 `--no-nonce` 复跑 |
+| 10 | 校验器报「backend 目录不对」 | 路径要指到 `looma-main/backend`（含 `src/`），不是仓根 |
 
 # 6. 复跑禁令
 
