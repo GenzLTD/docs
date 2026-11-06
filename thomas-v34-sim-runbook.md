@@ -169,7 +169,7 @@ python3 -m venv .venv && .venv/bin/python -m pip install -q -U pip
 
 Windows：`.venv\Scripts\python`，其余同。
 
-# 6. 已知坑（17 条，都是实测踩过的）
+# 6. 已知坑（18 条，都是实测踩过的）
 
 | # | 现象 | 真因 / 处置 |
 | --- | --- | --- |
@@ -190,6 +190,7 @@ Windows：`.venv\Scripts\python`，其余同。
 | 15 | bootstrap 第二次 clone `docs` 失败：`HTTP2 framing layer` / `443` 超时 | 网络抖动，与钉版无关；**不要重跑整个 bootstrap**（会重装依赖）。用 `--skip-docs` 跳过克隆，并把它指向一份已核对过同 commit 的 `docs/` 副本 |
 | 16 | `.env` 里 key 那行是空的，但 `health.llm` 报 `configured=True` | `app.py` 的 `has_deepseek` 先读 `app.config` 再读 **`os.getenv("DEEPSEEK_API_KEY")`** ⇒ key 来自 shell 环境变量。此时**不必加 `--no-llm`**：用 `printenv DEEPSEEK_API_KEY` 确认非空后就跑完整校验。反过来说，`configured=True` 只说明「有值」，**不等于 key 可用**——能不能通仍只看 `ask.rag` 是否 `tokens>0`。实测：Mac 首跑按空 `.env` 加了 `--no-llm` → `PARTIAL:B-only`；确认 env 有值后去掉，**10/10 PASS（tokens=6882）** |
 | 17 | 同一台机二次跑，`ledger.binding` 里 `supabase_uid` 变了（`sim-23e6…` → `sim-c8e9…`），`users.id` 没变 | **不是故障**：校验器每次随机生成 `sub`，按 email 命中同一行后**覆盖**绑定。所以复跑安全，但也说明 `supabase_uid` **不能当稳定主键**——账本主键是 `principal_sub`（= `users.id`） |
+| 18 | `ask.rag` FAIL，但 `tokens` 上万、`answer` 只有十几个字 | 上游**返回了错误正文**（本例 DeepSeek `402 Payment Required`，answer=`知识库检索失败，请稍后再试`）。**是余额/凭证问题，不是代码问题**；换一把有额度的 key 即 PASS。判据别只看 `tokens>0`，`answer_len` 也要看 |
 
 # 7. 复跑禁令
 
@@ -207,8 +208,8 @@ Windows：`.venv\Scripts\python`，其余同。
 | Dell | Win11 | 3.13.14 | ✅ 手工路径 | ✅ 8/8 | ✅ PASS 10/10 | rag / 1812–45912 / 1.9–46s | 连跑两次均 PASS |
 | Mac（Jason's MacBook Air） | macOS 26.7.2 / arm64 | 3.12.13（Homebrew；系统 `python3`=3.9.6 不可用） | ✅ 钉版 `0dbf55e`；首次 clone docs 被 GitHub 443 打断 → 用同 commit `9400f6b` 的已有副本补上（`--skip-docs`） | 未报 | ✅ PASS 10/10 | rag / 6882 / 6.9s | 首跑误加 `--no-llm` 得 PARTIAL；按坑 16 去掉后 10/10 升 PASS（key 来自 shell env，未写入 `.env`） |
 | Surface（host `szben`，回执自标「zervi」） | Win11 10.0.26300 | 3.13.14 | ✅ 钉版 `0dbf55e`；pip 走镜像 + `--skip-install` 补完 | 未报（待补） | ✅ PASS 10/10 | rag / 35873 / 36.6s | 完整 10 行输出已贴回；docs 副本被转 CRLF → `tr -d '\r'` 还原 `27ce911c` 后跑校验（内容零漂移）；服务仍开在 `:5200` |
-| szpeter-Win | | | | | | | |
-| 华为机（矩阵行待确认） | | | | | | | |
+| szpeter-Win（路径 `C:\Users\HUAWEI\`，疑与「华为机」同机，待确认） | Win11 10.0.26300 | 3.13.13 | ✅ 钉版 `0dbf55e`；exit 0，db 960 KB | 未做（待补） | ✅ PASS 10/10（**首跑 FAIL:ask.rag**） | rag / 6451 / 6.5s | 首跑自有 key 撞 DeepSeek **402 余额不足**（`tokens=10575` 但 `answer_len=13`）；换 `looma-zervi/backend/.env` 的 key 复跑 PASS。回执已归档 `results/thomas-sim-szpeter-2026-11-06.md`（#62） |
+| 华为机（矩阵行待确认） | | | | | | | 若与 szpeter-Win 同机（其回执 workdir 为 `C:\Users\HUAWEI\`），此行应删并把结论并入上一行；待确认 |
 
 # 9. 与四机对拍的关系
 
