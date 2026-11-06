@@ -191,7 +191,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File <docs>\scripts\align-collect
 **复扫要点**
 
 - 采集器（v3）**只验仓**，不验身份；`NOT COVERED` 这一列翻 PASS 靠的是**同一 sub 在各端一致**，不是 `lag=0`。
-- 各机用**同一账号**走各自入口登录，取 ETHOS 返回的 `sub` 与 `kernel_hash`；四机 + SG 五点比对：`sub` 全等、`kernel_hash` 全等（当前 `bd0c7fdd52b45965`）。
+- **端点已探明（2026-11-06 22:5x）**：身份不在 `/v1/ethos/*`（该前缀不存在；`GET /v1/endpoints` 也证实无 parity 路由）。链路是 `POST /v1/auth/login` → `POST /v1/auth/bridge {"target":"circle"}`（Bearer looma JWT）→ `GET https://circle.genz.ltd/circle/api/me`（Bearer circle_token）。四机同账号各跑一次 `scripts/ethos-same-sub.py`，比对 `login_user_id` / `jwt_sub` / `principal_sub` / `circle_sub` **四值各自全等**。
+- **`kernel_hash` 不能由各端取（原表述错误，已更正）**：它是 `sha256(ETHOS_AUTH_SECRET)[:16]`，只在 kernel 容器内现算（`.github/workflows/diag-ethos-parity.yml` 的 `kernel_hash=${H2}`），**由 SG 侧统一给出**（当前 `bd0c7fdd52b45965`），不参与四机采集。各机只负责 `sub`。
 - 任一端 `sub` 不同 → 记 `sub-mismatch` 并停在那一端查身份映射（`email_hash` → `users.supabase_uid` → looma user_id），**不许**用「都能登录」代替。
 - 复扫前**不要把 planetx 的联调 patch `git apply` 回去**（`true` 会造成假同账），也不要在四机同时开联调环境。
 
