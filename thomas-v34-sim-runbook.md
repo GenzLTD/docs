@@ -198,11 +198,13 @@ Windows：`.venv\Scripts\python`，其余同。
 
 | 机 | 系统 | Python | bootstrap | 烟测 | verify | ask（intent / tokens / 耗时） | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Dell | Win11 | 3.13.14 | ✅ 手工路径 | ✅ 8/8 | ✅ PASS 10/10 | rag / 1812–45912 / 1.9–46s | 连跑两次均 PASS |
+| Dell | Win11 | 3.13.14 | ✅ 手工路径 | ✅ 8/8 | ✅ PASS 10/10 | rag / 1812–45912 / 1.9–46s | 连跑两次均 PASS；main 版复验 tokens=5756 |
 | Mac | | | | | | | |
 | Surface | | | | | | | |
-| szpeter-Win | | | | | | | |
+| szpeter-Win | | | | 未报 | ✅ PASS（health/token/profile/consent/ledger 全过） | rag / 6451 / — | 转述 + 指标齐全；复用 looma 同一 DeepSeek key；服务已停；烟测与原始 10 行待补 |
 | 华为机（矩阵行待确认） | | | | | | | |
+
+> 证据口径：`verdict` 行 + 关键指标（tokens）**同时给出**才记 PASS；只给「PASS」两字记「未采证」。原始输出归档后可把备注里的「待归档」去掉。
 
 # 9. 与四机对拍的关系
 
