@@ -147,9 +147,12 @@ verdict=<PASS|PARTIAL:...|FAIL:...>
 |---|---|---|---|---|---|---|
 | Dell | 23:1x | `9ee721d3-…f901` | 同 | 同 | PASS | `results/thomas-same-sub-dell-2026-11-06.md` |
 | szpeter-Win | 23:1x | `9ee721d3-…f901` | 同 | 同 | PASS | `results/thomas-same-sub-szpeter-2026-11-06.md` |
+| Surface | 23:2x | `9ee721d3-…f901` | 同 | 同 | PASS | `results/thomas-same-sub-surface-2026-11-06.md` |
 | Mac | — | — | — | — | **待跑** | — |
-| Surface | — | — | — | — | **待跑** | — |
 
-两台已跑机器的四个值逐字段相同（除 `entry` 标签），`bridge_http` / `circle_http` 均 200。
+三台已跑机器的四个值逐字段相同（除 `entry` 标签），`bridge_http` / `circle_http` 均 200。
+
+**已跑机器**：Dell（`D:\ServBay\packages\python\3.12\python.exe`）、szpeter-Win（`python` 可用）、
+Surface（`python` 可用）。Dell 是唯一踩到 ServBay shim（`packages\python\current` 空目录）的机器。
 
 **仍未覆盖**：跨 provider（邮箱 vs 微信 vs 华为）是否合并到同一 principal。本轮四机都用邮箱密码，只证「同账号跨机同账」。
