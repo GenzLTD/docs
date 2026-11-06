@@ -169,7 +169,7 @@ python3 -m venv .venv && .venv/bin/python -m pip install -q -U pip
 
 Windows：`.venv\Scripts\python`，其余同。
 
-# 6. 已知坑（11 条，都是实测踩过的）
+# 6. 已知坑（13 条，都是实测踩过的）
 
 | # | 现象 | 真因 / 处置 |
 | --- | --- | --- |
@@ -184,6 +184,8 @@ Windows：`.venv\Scripts\python`，其余同。
 | 9 | PowerShell 用 `&&` 报错 | 5.1 不支持；分步执行或 `;` |
 | 10 | 校验器报「backend 目录不对」 | 路径要指到 `looma-main/backend`（含 `src/`），不是仓根 |
 | 11 | 校验器报「本地代签失败」 | 用了系统 python 而非 venv 的解释器 |
+| 12 | `pip` 只有 20–50 kB/s、装 140 个依赖要一小时 | shell 里带了本地代理（如 `127.0.0.1:61060`）；`unset` 代理变量后换镜像（`-i https://pypi.tuna.tsinghua.edu.cn/simple`）可到 1.4–6.6 MB/s，全程约 15 分钟 |
+| 13 | bootstrap 克隆出的 `docs/` 里脚本 sha256 对不上金标准 | Windows `core.autocrlf=true` 把 `*.py` 转 CRLF；临时用 `git -c core.autocrlf=false clone`，或用 `tr -d '\r'` 剥离行尾后再算哈希，证明「= 金标准值、同一 commit」再跑。回执须报 **clone 后实际 sha256**；只写一句「内容一样」不采信 |
 
 # 7. 复跑禁令
 
@@ -200,7 +202,7 @@ Windows：`.venv\Scripts\python`，其余同。
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Dell | Win11 | 3.13.14 | ✅ 手工路径 | ✅ 8/8 | ✅ PASS 10/10 | rag / 1812–45912 / 1.9–46s | 连跑两次均 PASS |
 | Mac | | | | | | | |
-| Surface | | | | | | | |
+| Surface（host `szben`，回执自标「zervi」） | Win11 10.0.26300 | 3.13.14 | ✅ 钉版 `0dbf55e`；pip 走镜像 + `--skip-install` 补完 | 未报（待补） | ✅ PASS 10/10 | rag / 35873 / 36.6s | 完整 10 行输出已贴回；docs 副本被转 CRLF → `tr -d '\r'` 还原 `27ce911c` 后跑校验（内容零漂移）；服务仍开在 `:5200` |
 | szpeter-Win | | | | | | | |
 | 华为机（矩阵行待确认） | | | | | | | |
 
