@@ -4,3 +4,7 @@
 *.sh text eol=lf
 *.ps1 text eol=lf
 scripts/four-machine-handoff-pack*.md text eol=lf
+
+# 2026-11-06 起：脚本与文档一律 LF，保证 sha256 跨机可复现（Windows checkout 不再转 CRLF）
+*.py text eol=lf
+*.md  text eol=lf
