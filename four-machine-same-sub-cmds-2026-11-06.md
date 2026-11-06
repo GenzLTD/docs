@@ -66,9 +66,16 @@ ETHOS_EMAIL='same-account@example.com' ETHOS_PASSWORD='<密码>' \
 
 **Dell（本机，交叉验证）**
 
+Dell 的 `python` / `python3` 走 ServBay shim（`D:\ServBay\bin\python.cmd` → `packages\python\current\python.exe`），
+而 `current` 是**空目录**，直接敲 `python` 会报 `Python executable not found for version 'current'`。
+用真实解释器绝对路径：
+
 ```powershell
-python  C:\Users\dell\WorkBuddy\2026-10-26-22-39-41\ethos-same-sub.py --entry "Dell/web"
+python  →  & 'D:\ServBay\packages\python\3.12\python.exe'
+& 'D:\ServBay\packages\python\3.12\python.exe' C:\Users\dell\WorkBuddy\2026-10-26-22-39-41\ethos-same-sub.py --entry "Dell/web"
 ```
+
+（另一个可用解释器：`C:\Users\dell\.workbuddy\binaries\python\versions\3.13.12\python.exe`，3.13.14）
 
 ### 各端真实入口（微信 / 华为）怎么跑
 
@@ -109,6 +116,10 @@ verdict=<PASS|PARTIAL:...|FAIL:...>
 - **Windows 与 bash 命令不能混用**（2026-11-06 实测踩坑）：在 PowerShell 里粘 `export ETHOS_EMAIL=...` 报
   `无法将"export"项识别为 cmdlet`，随后 `read -rsp` 也会失败并把 shell 卡在 `InputObject[0]:` 提示。
   → 已改为脚本内建交互（`getpass`），Windows/macOS 同一条 `python <脚本> --entry "..."`
+- **`python` 命令本身可能是坏的**（Dell 实测）：ServBay 的 shim 指向空目录
+  `D:\ServBay\packages\python\current\`，敲 `python` 直接报 `Python executable not found for version 'current'`。
+  跑前先 `python -V`；不通就换绝对路径（`D:\ServBay\packages\python\3.12\python.exe`）。
+  四机都建议先验一次解释器，别把「解释器缺失」误判成「脚本挂了」。
 - 同一组校验值只证明「同账号在四机 → 同一 principal」，**不证明**不同 provider（微信 vs 邮箱）会合并到同一 principal。
   后者要各端分别用 token 模式跑，再看 `principal_sub` 是否相同——这才是跨 provider 的真考点。
 - 生产账号会写 `login` 审计，属正常；脚本不注册、不改资料、不写业务表。
