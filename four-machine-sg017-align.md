@@ -27,17 +27,17 @@
   - `lag=?需fetch`：本地缺 commit 对象，`git fetch` 后重跑。
   - `lag=~N` / `remote=…~`：`gh` 不可用或网络失败，lag 是对**陈旧本地引用**算的，判 `lag-unverified`，不算 PASS。
   - SG 列 `unreachable`：v3 的 SG 探测**无重试**，客户端瞬时抖动会误报成服务不可达；**重跑一次**即可（2026-11-06 实测：Dell 首跑 1 次、szpeter 连续 2 次 `unreachable`，重跑后均采到 `eb7b258/stack-v0.1.17`）。不要据此判 FAIL，也不要据此判 SG 故障。
-- **同 sub 复扫**：统一 `NOT COVERED`，本轮不下结论；等各机对齐后再统一跑。
+- **同 sub 复扫**：**2026-11-06 23:2x 四机齐跑完成，四机全 PASS**——`login_user_id` / `jwt_sub` / `principal_sub` / `circle_sub` 四值跨机全等 = `9ee721d3-7fbe-4bfc-8776-6fce3a52f901`，`bridge_http` / `circle_http` 均 200。详见 `results/thomas-same-sub-summary-2026-11-06.md`（四份单机回执见同目录）。**跨 provider（邮箱 vs 微信 vs 华为）仍 `NOT COVERED`**，需各端 token 模式各跑一次。
 
 ## 三、四机表
 
 | 机 | host | looma | planetx | zervi | gateway | SG | 判定 | 同 sub 复扫 |
 |---|---|---|---|---|---|---|---|---|
 | **SG（基准）** | 139.180.184.25 | n/a | n/a | n/a | n/a | `eb7b258/stack-v0.1.17` | 基准 | 基准机 |
-| **Dell (Win11)** | DESKTOP-BD4LHNQ | `0dbf55e@main dirty=0 lag=0(remote=0dbf55e)` | `ae36fce@main dirty=0 lag=0(remote=ae36fce)` | `ce7f004@main dirty=0 lag=0(remote=ce7f004)` | `false` | `eb7b258/stack-v0.1.17` | **PASS**（2026-11-05 15:2x 对齐后重采；**2026-11-06 22:1x** bash/ps1 双实现复采，两实现逐字节一致） | NOT COVERED |
-| **Mac (M3 Air)** | JasondeMacBook-Air.local | `0dbf55e@main dirty=0 lag=0(remote=0dbf55e)` | `ae36fce@main dirty=0 lag=0(remote=ae36fce)` | `ce7f004@main dirty=0 lag=0(remote=ce7f004)` | `false` | `eb7b258/stack-v0.1.17` | **PASS**（2026-11-05 首采；**2026-11-06 22:3x** 按命令卡复采仍 PASS，`~/Projects/docs`、script `3202761e`、bash 3.2.57） | NOT COVERED |
-| **szpeter-Win (Win11)** | SZPETER | `0dbf55e@main dirty=0 lag=0(remote=0dbf55e)` | `ae36fce@main dirty=0 lag=0(remote=ae36fce)`（开关 `false`） | `ce7f004@main dirty=0 lag=0(remote=ce7f004)` | `false` | `eb7b258/stack-v0.1.17` | **PASS**（2026-11-05 23:4x 首采；**2026-11-06 22:2x** 按命令卡复采仍 PASS，SG 前两次 `unreachable`、第三次采到） | NOT COVERED |
-| **Surface (Win11)** | ZERVI | `0dbf55e@main dirty=0 lag=0(remote=0dbf55e)` | `ae36fce@main dirty=0 lag=0(remote=ae36fce)`（开关 `false`） | `ce7f004@main dirty=0 lag=0(remote=ce7f004)` | `false` | `eb7b258/stack-v0.1.17` | **PASS**（2026-11-06 22:4x 实采，`C:\ServBay\www\`；`dirty=0` 三仓、开关双视角 `false`、script `11b1bb41`、docs `ec9f483`） | 待起 |
+| **Dell (Win11)** | DESKTOP-BD4LHNQ | `0dbf55e@main dirty=0 lag=0(remote=0dbf55e)` | `ae36fce@main dirty=0 lag=0(remote=ae36fce)` | `ce7f004@main dirty=0 lag=0(remote=ce7f004)` | `false` | `eb7b258/stack-v0.1.17` | **PASS**（2026-11-05 15:2x 对齐后重采；**2026-11-06 22:1x** bash/ps1 双实现复采，两实现逐字节一致） | **PASS**（23:1x，四值全等） |
+| **Mac (M3 Air)** | JasondeMacBook-Air.local | `0dbf55e@main dirty=0 lag=0(remote=0dbf55e)` | `ae36fce@main dirty=0 lag=0(remote=ae36fce)` | `ce7f004@main dirty=0 lag=0(remote=ce7f004)` | `false` | `eb7b258/stack-v0.1.17` | **PASS**（2026-11-05 首采；**2026-11-06 22:3x** 按命令卡复采仍 PASS，`~/Projects/docs`、script `3202761e`、bash 3.2.57） | **PASS**（23:2x，首跑 `bridge-0` 超时、重跑通过） |
+| **szpeter-Win (Win11)** | SZPETER | `0dbf55e@main dirty=0 lag=0(remote=0dbf55e)` | `ae36fce@main dirty=0 lag=0(remote=ae36fce)`（开关 `false`） | `ce7f004@main dirty=0 lag=0(remote=ce7f004)` | `false` | `eb7b258/stack-v0.1.17` | **PASS**（2026-11-05 23:4x 首采；**2026-11-06 22:2x** 按命令卡复采仍 PASS，SG 前两次 `unreachable`、第三次采到） | **PASS**（23:1x，四值全等） |
+| **Surface (Win11)** | ZERVI | `0dbf55e@main dirty=0 lag=0(remote=0dbf55e)` | `ae36fce@main dirty=0 lag=0(remote=ae36fce)`（开关 `false`） | `ce7f004@main dirty=0 lag=0(remote=ce7f004)` | `false` | `eb7b258/stack-v0.1.17` | **PASS**（2026-11-06 22:4x 实采，`C:\ServBay\www\`；`dirty=0` 三仓、开关双视角 `false`、script `11b1bb41`、docs `ec9f483`） | **PASS**（23:2x，四值全等） |
 
 > **szpeter-Win 独立性核查（2026-11-06 22:3x）**：三仓在 `C:\ServBay\www\`（与 Surface 路径同名，需排除同源拷贝）。实测 `Get-Item` 的 `Target` 为空集合、`Attributes=Directory`（无 `ReparsePoint`）⇒ 普通目录非 junction/软链；`git rev-parse --git-dir` 均返回 `.git` ⇒ 自带对象库；`remote` 均走 `git@github.com-szpeter2026:` **本机 SSH 别名**（非 Surface 的 `github-szbenyx`、非 Dell F 盘的 `github-szbenyx`）⇒ 判定为**本机独立 clone**，非 Surface 同源副本，该行计为独立机器。
 
@@ -56,6 +56,7 @@
 
 **进度（2026-11-05 23:4x）**：Dell ✅ / Mac ✅ / szpeter-Win ✅（v3 实采）/ **Surface 待处置** → 四行齐即起同 sub 复扫。
 **进度（2026-11-06 22:4x，按命令卡二轮复采完结）**：Dell ✅（bash+ps1 双实现一致）/ Mac ✅（22:3x）/ szpeter-Win ✅（22:2x，独立性已核查）/ Surface ✅（22:4x，正式改判）→ **四机齐，门禁 1–4 全绿，可起同 sub 复扫**。
+**进度（2026-11-06 23:2x，同 sub 复扫完结）**：四机各跑 `ethos-same-sub.py`，`login_user_id` / `jwt_sub` / `principal_sub` / `circle_sub` 四值全等 `9ee721d3-7fbe-4bfc-8776-6fce3a52f901`，`bridge_http` / `circle_http` 全 200 ⇒ **四机 PASS**。Mac 首跑遇 `bridge-0`（TLS 握手超时，非 401/501），原样重跑通过，两份输出均留档。
 **机器身份已归位**：22:4x 那条 v3 行实为 Surface（本机 szben，`C:\ServBay\www\`），此前误标 szpeter-Win；szpeter-Win 是另一台，已用 v3 显式路径自行补采（23:4x，PASS）。
 **Surface 处置决定（本轮选“处置”，不做例外）**：planetx 工作区改回 `false` 并清暂存、`project.config.json` 字段序丢弃、zervi 四修复转本地分支（不落 main）、`localbak/` 移出仓或本机 exclude → 处置后补一次**空 `status --short` 的四连输出**改判 PASS。不处置则维持 FAIL，且该机不得参与同 sub 复扫（会测出假“同账”）。
 
@@ -175,7 +176,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File <docs>\scripts\align-collect
 1. Mac / Surface 各跑一条命令（**v3 + 显式路径**）→ 回填。
 2. 三机统一处置脏文件：planetx 开关改 `false`、zervi 的两个 local-dev-up 文件提交或 `git diff > patch && git checkout -- .`（**不要用 `git stash push` 在 F 盘仓里跑**，历史上有毁 `.git/refs` 的事故）。
 3. 各机 checkout/fast-forward 到金标准 tip，重跑采集器确认 `verdict: PASS`（不只是 `lag=0`）。
-4. 四机全 PASS 后，再统一跑同 sub 复扫（届时 `NOT COVERED` 才能翻 PASS）。
+4. 四机全 PASS 后，再统一跑同 sub 复扫（届时 `NOT COVERED` 才能翻 PASS）。→ **✅ 2026-11-06 23:2x 已完成，四机全 PASS**
 
 ## 六·补、同 sub 复扫：门禁与起跑条件
 
@@ -190,6 +191,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File <docs>\scripts\align-collect
 
 **复扫要点**
 
+- **执行结果（2026-11-06 23:2x）**：四机（Dell / Mac / Surface / szpeter-Win）用同一账号
+  `mp-devtools@local.test` 各跑一次 `scripts/ethos-same-sub.py`，四值全等
+  `9ee721d3-7fbe-4bfc-8776-6fce3a52f901`，`bridge_http` / `circle_http` 全 200 ⇒ **四机 PASS，
+  该列由 `NOT COVERED` 翻 PASS**。汇总见 `results/thomas-same-sub-summary-2026-11-06.md`。
 - 采集器（v3）**只验仓**，不验身份；`NOT COVERED` 这一列翻 PASS 靠的是**同一 sub 在各端一致**，不是 `lag=0`。
 - **端点已探明（2026-11-06 22:5x）**：身份不在 `/v1/ethos/*`（该前缀不存在；`GET /v1/endpoints` 也证实无 parity 路由）。链路是 `POST /v1/auth/login` → `POST /v1/auth/bridge {"target":"circle"}`（Bearer looma JWT）→ `GET https://circle.genz.ltd/circle/api/me`（Bearer circle_token）。四机同账号各跑一次 `scripts/ethos-same-sub.py`，比对 `login_user_id` / `jwt_sub` / `principal_sub` / `circle_sub` **四值各自全等**。
 - **`kernel_hash` 不能由各端取（原表述错误，已更正）**：它是 `sha256(ETHOS_AUTH_SECRET)[:16]`，只在 kernel 容器内现算（`.github/workflows/diag-ethos-parity.yml` 的 `kernel_hash=${H2}`），**由 SG 侧统一给出**（当前 `bd0c7fdd52b45965`），不参与四机采集。各机只负责 `sub`。
