@@ -35,9 +35,11 @@
 |---|---|---|---|---|---|---|---|---|
 | **SG（基准）** | 139.180.184.25 | n/a | n/a | n/a | n/a | `eb7b258/stack-v0.1.17` | 基准 | 基准机 |
 | **Dell (Win11)** | DESKTOP-BD4LHNQ | `0dbf55e@main dirty=0 lag=0(remote=0dbf55e)` | `ae36fce@main dirty=0 lag=0(remote=ae36fce)` | `ce7f004@main dirty=0 lag=0(remote=ce7f004)` | `false` | `eb7b258/stack-v0.1.17` | **PASS**（2026-11-05 15:2x 对齐后重采；**2026-11-06 22:1x** bash/ps1 双实现复采，两实现逐字节一致） | NOT COVERED |
-| **Mac (M3 Air)** | JasondeMacBook-Air.local | `0dbf55e@main dirty=0 lag=0(remote=0dbf55e)` | `ae36fce@main dirty=0 lag=0(remote=ae36fce)` | `ce7f004@main dirty=0 lag=0(remote=ce7f004)` | `false` | `eb7b258/stack-v0.1.17` | **PASS**（v3 / bash 3.2.57；`~/THOMAS/looma-zervi`） | NOT COVERED |
+| **Mac (M3 Air)** | JasondeMacBook-Air.local | `0dbf55e@main dirty=0 lag=0(remote=0dbf55e)` | `ae36fce@main dirty=0 lag=0(remote=ae36fce)` | `ce7f004@main dirty=0 lag=0(remote=ce7f004)` | `false` | `eb7b258/stack-v0.1.17` | **PASS**（2026-11-05 首采；**2026-11-06 22:3x** 按命令卡复采仍 PASS，`~/Projects/docs`、script `3202761e`、bash 3.2.57） | NOT COVERED |
 | **szpeter-Win (Win11)** | szpeter-Win | `0dbf55e@main` | `ae36fce@main`（开关 `false`） | `ce7f004@main` | `false` | `eb7b258/stack-v0.1.17` | **PASS**（2026-11-05 23:4x 首采；**2026-11-06 22:2x** 按命令卡复采仍 PASS，SG 前两次 `unreachable`、第三次采到） | NOT COVERED |
 | **Surface** | 本机 szben（`C:\ServBay\www\`） | `0dbf55e@main` | `ae36fce@main` | `ce7f004@main` | `false` | `eb7b258/stack-v0.1.17` | **待处置**（dirty 待清 → 四连空 `status --short` 复核后改判；未改判前不参与复扫） | 暂不参与 |
+
+> **szpeter-Win 独立性核查（2026-11-06 22:3x）**：三仓在 `C:\ServBay\www\`（与 Surface 路径同名，需排除同源拷贝）。实测 `Get-Item` 的 `Target` 为空集合、`Attributes=Directory`（无 `ReparsePoint`）⇒ 普通目录非 junction/软链；`git rev-parse --git-dir` 均返回 `.git` ⇒ 自带对象库；`remote` 均走 `git@github.com-szpeter2026:` **本机 SSH 别名**（非 Surface 的 `github-szbenyx`、非 Dell F 盘的 `github-szbenyx`）⇒ 判定为**本机独立 clone**，非 Surface 同源副本，该行计为独立机器。
 
 > Surface 状态回退说明：23:3x 曾按下方处置清单执行并改判 PASS；现按最新采证口径回退为 **待处置**（dirty 未清 / 需补一次四连空 `status --short` 原始输出）。改判前该机**不得**参与同 sub 复扫——脏工作区测出来的是假「同账」。处置品仍可找回：`C:\ServBay\tmp\planetx-surface-dirty-20261105.patch`、`C:\ServBay\tmp\zervi-localbak-20261105`、本机 `wip/up-ps1-fixes`（`ee657dc`）。
 
@@ -53,7 +55,7 @@
 **硬禁令遵守**：全程未 `git stash`、未 `git add .`（wip 分支仅 1 文件可证）。
 
 **进度（2026-11-05 23:4x）**：Dell ✅ / Mac ✅ / szpeter-Win ✅（v3 实采）/ **Surface 待处置** → 四行齐即起同 sub 复扫。
-**进度（2026-11-06 22:2x，按命令卡二轮复采）**：Dell ✅（bash+ps1 双实现一致）/ szpeter-Win ✅（SG 三次采到）/ **Mac 未复采**（保留 11-05 首采行）/ **Surface 未执行**（门禁 2/3 仍缺）→ 四行齐再起同 sub 复扫。
+**进度（2026-11-06 22:3x，按命令卡二轮复采）**：Dell ✅（bash+ps1 双实现一致）/ Mac ✅（22:3x 复采 PASS）/ szpeter-Win ✅（独立性已核查）/ **Surface 未执行**（门禁 2/3 仍缺）→ **三机齐，只差 Surface**。
 **机器身份已归位**：22:4x 那条 v3 行实为 Surface（本机 szben，`C:\ServBay\www\`），此前误标 szpeter-Win；szpeter-Win 是另一台，已用 v3 显式路径自行补采（23:4x，PASS）。
 **Surface 处置决定（本轮选“处置”，不做例外）**：planetx 工作区改回 `false` 并清暂存、`project.config.json` 字段序丢弃、zervi 四修复转本地分支（不落 main）、`localbak/` 移出仓或本机 exclude → 处置后补一次**空 `status --short` 的四连输出**改判 PASS。不处置则维持 FAIL，且该机不得参与同 sub 复扫（会测出假“同账”）。
 
@@ -181,7 +183,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File <docs>\scripts\align-collect
 
 | # | 条件 | 现状 |
 |---|---|---|
-| 1 | 四机行均为 **PASS**（含 `verdict:` 注释或人工四连原始输出） | Dell ✅（11-06 双实现）/ szpeter ✅（11-06 复采）/ Mac ✅（11-05 待复采）/ Surface 待处置 ❌ |
+| 1 | 四机行均为 **PASS**（含 `verdict:` 注释或人工四连原始输出） | Dell / Mac / szpeter ✅（均 11-06 复采，原文已回执）/ Surface 待处置 ❌ |
 | 2 | Surface 三仓 `status --short` **全空** + `HEAD == origin/main ==` 钉版 tip | 待补 |
 | 3 | planetx 全局开关 `false`（工作区与 HEAD 双视角） | Dell/Mac/szpeter 已核；Surface 待核 |
 | 4 | SG `/health` 仍 `eb7b258` @ `stack-v0.1.17`，`ETHOS Parity Probe` 绿 | 23:4x 复核：tag `eb7b258`、三仓 tip 未动（`0dbf55e`/`ae36fce`/`ce7f004`）、`config.ts:28` = `false` |
