@@ -28,6 +28,19 @@ ls <docs>/scripts/ethos-same-sub.py
 
 ## 三、四机命令（每机一条，同账号）
 
+### 3.0 统一账号（2026-11-06 23:0x 已就绪）
+
+四机必须用**同一个账号**，否则比出来的 `sub` 不同是必然的、无意义。
+
+- 账号：`mp-devtools@local.test`（专用测试号，`tier=free`）
+- 来源：本机 `POST /v1/auth/register` 新建。**首次 login 返回 401 说明生产库原本没有这个号**
+  （`.test` 是保留测试域，它只存在于本地 devtools）；register 返回 201 即创建成功
+- 密码：**不写入仓库**，由负责人在四机侧逐台手工输入（脚本交互提示，不回显）
+- Dell 已跑通并二次复核，基线 `users.id = 9ee721d3-7fbe-4bfc-8776-6fce3a52f901`（见
+  `results-same-sub-dell-2026-11-06.md`）
+
+### 3.1 命令
+
 **统一姿势：脚本自己问密码**（交互输入不回显、不进 shell 历史）。四机只差 `--entry` 标签和脚本路径。
 
 > ⚠️ **Windows 上不要用 `export` / `read -rsp`** —— 那是 bash 语法，PowerShell 会报
@@ -104,9 +117,11 @@ verdict=<PASS|PARTIAL:...|FAIL:...>
 
 ## 五、判据（我这侧汇总用）
 
+**Dell 基线（四机须全部等于此值）**：`9ee721d3-7fbe-4bfc-8776-6fce3a52f901`
+
 | 判定 | 条件 |
 |---|---|
-| **同 sub** | 四机的 `login_user_id`、`jwt_sub`、`principal_sub`、`circle_sub` **四值各自全等**，且 `jwt_sub == login_user_id`、`principal_sub == circle_sub` |
+| **同 sub** | 四机的 `login_user_id`、`jwt_sub`、`principal_sub`、`circle_sub` **四值各自全等**且都等于上面基线 |
 | **sub-mismatch** | 任一值跨机不等 → 停在那台查映射链（`email_hash` → `users.supabase_uid` → `users.id`），不许用「都能登录」代替 |
 | **bridge-501** | 后端没配 `ETHOS_AUTH_SECRET` → 跨面链不通，属环境问题不是身份问题，先补齐再复扫 |
 | **bridge-401** | token 被拒 → 不是同账号/已过期/密钥漂移，先重登 |
