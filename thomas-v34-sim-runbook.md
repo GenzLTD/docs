@@ -169,7 +169,7 @@ python3 -m venv .venv && .venv/bin/python -m pip install -q -U pip
 
 Windows：`.venv\Scripts\python`，其余同。
 
-# 6. 已知坑（16 条，都是实测踩过的）
+# 6. 已知坑（17 条，都是实测踩过的）
 
 | # | 现象 | 真因 / 处置 |
 | --- | --- | --- |
@@ -188,7 +188,8 @@ Windows：`.venv\Scripts\python`，其余同。
 | 13 | bootstrap 克隆出的 `docs/` 里脚本 sha256 对不上金标准 | Windows `core.autocrlf=true` 把 `*.py` 转 CRLF；临时用 `git -c core.autocrlf=false clone`，或用 `tr -d '\r'` 剥离行尾后再算哈希，证明「= 金标准值、同一 commit」再跑。回执须报 **clone 后实际 sha256**；只写一句「内容一样」不采信 |
 | 14 | macOS 上 `python3 -V` 是 3.9.6，跑不起来 | 系统自带 `python3`（3.9.6）低于 ≥3.10 要求；**用 `python3.12`（Homebrew）跑 bootstrap 并建 venv**，例：`/opt/homebrew/bin/python3.12 scripts/thomas-sim-bootstrap.py`。建完的 venv 里 `python -V` 应为 3.12 |
 | 15 | bootstrap 第二次 clone `docs` 失败：`HTTP2 framing layer` / `443` 超时 | 网络抖动，与钉版无关；**不要重跑整个 bootstrap**（会重装依赖）。用 `--skip-docs` 跳过克隆，并把它指向一份已核对过同 commit 的 `docs/` 副本 |
-| 16 | `.env` 里 key 那行是空的，但 `health.llm` 报 `configured=True` | `app.py` 的 `has_deepseek` 先读 `app.config` 再读 **`os.getenv("DEEPSEEK_API_KEY")`** ⇒ key 来自 shell 环境变量。此时**不必加 `--no-llm`**：用 `printenv DEEPSEEK_API_KEY` 确认非空后就跑完整校验。反过来说，`configured=True` 只说明「有值」，**不等于 key 可用**——能不能通仍只看 `ask.rag` 是否 `tokens>0` |
+| 16 | `.env` 里 key 那行是空的，但 `health.llm` 报 `configured=True` | `app.py` 的 `has_deepseek` 先读 `app.config` 再读 **`os.getenv("DEEPSEEK_API_KEY")`** ⇒ key 来自 shell 环境变量。此时**不必加 `--no-llm`**：用 `printenv DEEPSEEK_API_KEY` 确认非空后就跑完整校验。反过来说，`configured=True` 只说明「有值」，**不等于 key 可用**——能不能通仍只看 `ask.rag` 是否 `tokens>0`。实测：Mac 首跑按空 `.env` 加了 `--no-llm` → `PARTIAL:B-only`；确认 env 有值后去掉，**10/10 PASS（tokens=6882）** |
+| 17 | 同一台机二次跑，`ledger.binding` 里 `supabase_uid` 变了（`sim-23e6…` → `sim-c8e9…`），`users.id` 没变 | **不是故障**：校验器每次随机生成 `sub`，按 email 命中同一行后**覆盖**绑定。所以复跑安全，但也说明 `supabase_uid` **不能当稳定主键**——账本主键是 `principal_sub`（= `users.id`） |
 
 # 7. 复跑禁令
 
@@ -204,7 +205,7 @@ Windows：`.venv\Scripts\python`，其余同。
 | 机 | 系统 | Python | bootstrap | 烟测 | verify | ask（intent / tokens / 耗时） | 备注 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Dell | Win11 | 3.13.14 | ✅ 手工路径 | ✅ 8/8 | ✅ PASS 10/10 | rag / 1812–45912 / 1.9–46s | 连跑两次均 PASS |
-| Mac（Jason's MacBook Air） | macOS 26.7.2 / arm64 | 3.12.13（Homebrew；系统 `python3`=3.9.6 不可用） | ✅ 钉版 `0dbf55e`；首次 clone docs 被 GitHub 443 打断 → 用同 commit `9400f6b` 的已有副本补上（`--skip-docs`） | 未报 | ⚠️ **PARTIAL:B-only**（8 PASS / 2 SKIP） | SKIP `--no-llm`（`.env` 第 47 行空） | 合法结论但**不算 PASS**；`health.llm configured=True` 说明 key 其实从 shell 环境变量取到了 → 去掉 `--no-llm` 重跑即可升 PASS（见坑 16） |
+| Mac（Jason's MacBook Air） | macOS 26.7.2 / arm64 | 3.12.13（Homebrew；系统 `python3`=3.9.6 不可用） | ✅ 钉版 `0dbf55e`；首次 clone docs 被 GitHub 443 打断 → 用同 commit `9400f6b` 的已有副本补上（`--skip-docs`） | 未报 | ✅ PASS 10/10 | rag / 6882 / 6.9s | 首跑误加 `--no-llm` 得 PARTIAL；按坑 16 去掉后 10/10 升 PASS（key 来自 shell env，未写入 `.env`） |
 | Surface（host `szben`，回执自标「zervi」） | Win11 10.0.26300 | 3.13.14 | ✅ 钉版 `0dbf55e`；pip 走镜像 + `--skip-install` 补完 | 未报（待补） | ✅ PASS 10/10 | rag / 35873 / 36.6s | 完整 10 行输出已贴回；docs 副本被转 CRLF → `tr -d '\r'` 还原 `27ce911c` 后跑校验（内容零漂移）；服务仍开在 `:5200` |
 | szpeter-Win | | | | | | | |
 | 华为机（矩阵行待确认） | | | | | | | |
