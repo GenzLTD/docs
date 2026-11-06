@@ -28,27 +28,46 @@ ls <docs>/scripts/ethos-same-sub.py
 
 ## 三、四机命令（每机一条，同账号）
 
-**Mac / Linux**
+**统一姿势：脚本自己问密码**（交互输入不回显、不进 shell 历史）。四机只差 `--entry` 标签和脚本路径。
+
+> ⚠️ **Windows 上不要用 `export` / `read -rsp`** —— 那是 bash 语法，PowerShell 会报
+> `无法将"export"项识别为 cmdlet`。Windows 用下面第三条。
+
+**Mac / Linux（bash / zsh）**
 
 ```bash
-export ETHOS_EMAIL='同一个账号@example.com'
-read -rsp 'password: ' ETHOS_PASSWORD; echo; export ETHOS_PASSWORD
-python3 <docs>/scripts/ethos-same-sub.py --entry "Mac/web"
+python3 ~/Projects/docs/scripts/ethos-same-sub.py --entry "Mac/web"
+# 提示 ETHOS email: → 输入账号；password (不回显): → 输入密码
 ```
 
-**Windows（Surface / szpeter）**
+**Windows（Surface / szpeter，PowerShell）**
 
 ```powershell
+python  C:\Users\<你>\thomas-sim\docs\scripts\ethos-same-sub.py --entry "Surface/wechat"
+```
+
+若脚本路径不在 docs 克隆里，就指到你本地实际位置，例如
+`C:\Users\szben\thomas-sim-docs\scripts\ethos-same-sub.py`。
+
+**无人值守 / 已有环境变量时（CI 或已 `$env:` 设好）**
+
+```powershell
+# PowerShell
 $env:ETHOS_EMAIL = 'same-account@example.com'
-$env:ETHOS_PASSWORD = Read-Host 'password'
+$env:ETHOS_PASSWORD = '<密码>'      # 注意：明文会留在 PSReadLine 历史，交互模式不必设
 python <docs>\scripts\ethos-same-sub.py --entry "Surface/wechat"
 ```
 
-**Dell（本机，两条都跑，交叉验证 sh 与 ps 无关）**
-
 ```bash
-export ETHOS_EMAIL='...'; read -rsp 'password: ' ETHOS_PASSWORD; echo; export ETHOS_PASSWORD
-python3 <docs>/scripts/ethos-same-sub.py --entry "Dell/web"
+# bash
+ETHOS_EMAIL='same-account@example.com' ETHOS_PASSWORD='<密码>' \
+  python3 <docs>/scripts/ethos-same-sub.py --entry "Dell/web"
+```
+
+**Dell（本机，交叉验证）**
+
+```powershell
+python  C:\Users\dell\WorkBuddy\2026-10-26-22-39-41\ethos-same-sub.py --entry "Dell/web"
 ```
 
 ### 各端真实入口（微信 / 华为）怎么跑
@@ -87,7 +106,11 @@ verdict=<PASS|PARTIAL:...|FAIL:...>
 
 ## 六、已知限制
 
+- **Windows 与 bash 命令不能混用**（2026-11-06 实测踩坑）：在 PowerShell 里粘 `export ETHOS_EMAIL=...` 报
+  `无法将"export"项识别为 cmdlet`，随后 `read -rsp` 也会失败并把 shell 卡在 `InputObject[0]:` 提示。
+  → 已改为脚本内建交互（`getpass`），Windows/macOS 同一条 `python <脚本> --entry "..."`
 - 同一组校验值只证明「同账号在四机 → 同一 principal」，**不证明**不同 provider（微信 vs 邮箱）会合并到同一 principal。
   后者要各端分别用 token 模式跑，再看 `principal_sub` 是否相同——这才是跨 provider 的真考点。
 - 生产账号会写 `login` 审计，属正常；脚本不注册、不改资料、不写业务表。
 - 不要在四机同时开本地联调栈再跑，那会连到各自本地库，`sub` 必然不同（假不同账）。
+- 假账号实测：`login_http=401 login_err=unauthorized`（说明端点在验密码，不是空壳）；假 token 走 bridge 得 401（在验签）。
