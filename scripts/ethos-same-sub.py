@@ -16,7 +16,11 @@
 
 两种取 token 的方式
   1) 账号模式（四机同账号，最省事）
-       ETHOS_EMAIL=you@example.com ETHOS_PASSWORD='***' python3 ethos-same-sub.py --entry "Dell/web"
+     a. 交互（推荐，密码不回显、不进 shell 历史，Windows/macOS 同一条命令）
+          python3 ethos-same-sub.py --entry "Dell/web"
+          # 依次提示：ETHOS email / password
+     b. 环境变量（无人值守/CI 用）
+          ETHOS_EMAIL=you@example.com ETHOS_PASSWORD='***' python3 ethos-same-sub.py --entry "Dell/web"
   2) 现成 token 模式（各端真实入口登录后，从浏览器 localStorage / 小程序 storage 复制）
        ETHOS_TOKEN='eyJ...' python3 ethos-same-sub.py --entry "Surface/wechat"
        # 或: python3 ethos-same-sub.py --token 'eyJ...'
@@ -106,6 +110,21 @@ def main():
     token = (a.token or os.environ.get("ETHOS_TOKEN", "")).strip()
     email = os.environ.get("ETHOS_EMAIL", "").strip()
     password = os.environ.get("ETHOS_PASSWORD", "")
+
+    # 交互回退：没有 token 且 stdin 是终端时，就地询问（密码不回显、不进 shell 历史）。
+    # 这样 Windows PowerShell / macOS bash 用同一条命令，不必写 export / read -rsp。
+    if not token and sys.stdin.isatty():
+        if not email:
+            try:
+                email = input("ETHOS email: ").strip()
+            except (EOFError, KeyboardInterrupt):
+                email = ""
+        if email and not password:
+            import getpass
+            try:
+                password = getpass.getpass("password (不回显): ")
+            except (EOFError, KeyboardInterrupt):
+                password = ""
 
     out = []
     def emit(k, v):
