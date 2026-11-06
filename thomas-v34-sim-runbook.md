@@ -1,210 +1,209 @@
 ---
-title: THOMAS v3.4 本地仿真 · 四机复跑手册（v1）
+title: THOMAS v3.4 本地仿真 · 四机复跑手册（v2 · 接收方版）
 date: 2026-11-06
 bases: looma `0dbf55e` / Vultr `eb7b258` / gfcc `1474d37`
 scope: Slice B（认账认人 + 协议）+ Slice D（内网调用 + principal_sub==id）
-verdict_rule: 校验器 `verdict: PASS` 且烟测 exit 0 才算 PASS；口头 PASS 不采信
+verdict_rule: 校验器 `verdict: PASS` 且烟测 exit 0 才算 PASS；口头 PASS、二手转述不采信
 ---
 
-# 0. 这份手册干什么
+# 0. 接收方行动卡（先读这 40 行，别读全文）
 
-把 Dell 2026-11-06 的单机实测（`szbolent-thomas-v34-local-sim`）固化成**任意一台机器可复跑**的流程：每台机自建目录、自填自己那行结果。
+**你要做什么**：在你自己的机器上跑两条命令，把输出贴回来。
 
-**不涉及**：SG/天翼线上、Docker 全栈 compose（第二刀）、多租户博客（绿野无代码）。
+**前置**（5 分钟自检）：
 
-## 什么算 PASS（6 条，缺一不算）
-
-| # | 判据 | 证据 |
+| 项 | 要求 | 没有会怎样 |
 | --- | --- | --- |
-| 1 | `/health` 200 且 `deploy_track=looma`、`git_commit` 以钉版 sha 开头 | 校验器 `health.*` 四项 |
-| 2 | 本地 HS256 代签成功（不碰 Supabase 云） | `token.sign` |
-| 3 | `/v1/auth/profile` 200（身份落库） | `auth.profile` |
-| 4 | `/v1/compliance/consent/grant` 200（合规闸放行） | `consent.grant` |
-| 5 | `/v1/ask` 200 且 **`intent=rag` 且 `tokens_used>0`** 且 answer 非空 | `ask.rag`（校验器自动加 nonce 破答案缓存） |
-| 6 | SQLite `users.id == principal_sub`，且 `supabase_uid`/`email_hash` 非空 | `ledger.*` |
+| Python | ≥ 3.10（`python3 -V` / `python -V`） | 装不了，先装 |
+| git | 任意版本，且本机已登录 `GenzLTD` 私有仓凭据 | 克隆失败 |
+| 磁盘 | 约 2 GB | 装到一半失败 |
+| DeepSeek key | **可选**。有 key → 能出完整 PASS；没 key → 只能出 `PARTIAL`（Slice B） | 不出完整 PASS |
 
-外加 `scripts/smoke_servbay_money_identity.py` **exit 0**（认账认人 8 项）。
-
-# 1. 钉版与前置
+**两条命令**（完整版，复制即用）：
 
 ```bash
-# 三仓钉版（漂了就别跑，先报「金标准已漂移」）
-gh api repos/GenzLTD/looma-zervi/git/refs/heads/main --jq .object.sha      # 0dbf55e…
-gh api repos/GenzLTD/Vultr-Genzltd/git/refs/heads/main --jq .object.sha    # eb7b258…
-gh api repos/GenzLTD/gfcc/git/refs/heads/main --jq .object.sha             # 1474d37…
+# ① 准备（克隆钉版 + 生成 .env + 装依赖 + 建库，约 5 分钟）
+python3 <到本文件的 docs 仓>/scripts/thomas-sim-bootstrap.py
+
+# ② 校验（另开一个终端先起服务，再回来跑这个）
+python3 <docs>/scripts/thomas-sim-verify.py --backend ~/thomas-sim/looma-main/backend
 ```
 
-每台机需要：**Python ≥3.10**、**git**（`GenzLTD/*` 是私有仓，需本机已有 GitHub 凭据）、**一个 DeepSeek key**（只验第 5 条需要；烟测不需要）、约 2 GB 磁盘（venv 约 700 MB）。
+Windows 把 `python3` 换成 `python`，路径换 `C:\...`。**没有 key 就在②末尾加 `--no-llm`**。
 
-> 本手册与校验器合并前，`main` 上可能还没有；此时把 `scripts/thomas-sim-verify.py` 的地址换成分支 `docs/thomas-sim-runbook`（`git clone -b docs/thomas-sim-runbook --depth 1 ...`）。
+**零风险声明**（这是可以不问就直接跑的原因）：不碰 SG / 天翼线上、不碰你现有工作树、不用生产密钥、不推任何分支；所有产物都在 `~/thomas-sim`，删掉即还原。
 
-# 2. 工作目录（各机自定，*务必新建*）
+**三条停止条件**（遇到就停，别硬修）：
 
-| 机 | 建议目录 |
-| --- | --- |
-| Mac | `~/thomas-sim` |
-| Surface / szpeter-Win | `C:\ServBay\tmp\thomas-sim`（或任意非工作树路径） |
-| Dell | `C:\Users\dell\WorkBuddy\2026-10-26-22-39-41\tmp-archv3`（已跑） |
+1. 克隆后 `git -C looma-main rev-parse --short HEAD` 不是 `0dbf55e` → 报「钉版漂移」；
+2. 5200 端口被占 → 换 `FLASK_PORT=5210`，校验器加 `--base-url http://127.0.0.1:5210`；
+3. `pip install` 报缺轮子 → 换 Python 3.12 重来，别在 3.13 上硬怼。
 
-**硬禁令**：① 不要在任何现有工作树里跑（`C:\ServBay\www\*`、`~/THOMAS/*` 是联调仓，脏了会污染对拍）；② 不要 `git stash`；③ 不要 `git add .`；④ 不要动 `F:\GenzLTD_org_backup_github\*`。
+**贴回来什么**（只贴这两种，别只贴结论）：
 
-# 3. 步骤（按序，别跳）
+```
+机器：<华为 / Mac / Surface / szpeter-Win>   OS：<...>   Python：<...>
+--- bootstrap 末 5 行 ---
+--- verify 完整输出（含 verdict 行）---
+```
 
-## Step 1 · 取钉版代码
+> 上一版（v1）就是少了这块：只写了「判据 + 七步」，读的人不知道自己是接收方、不知道没 key 也能跑、也不知道跑完交什么——所以收到文档没动手，是文档的问题。
+
+# 1. 一条命令准备（bootstrap 做什么）
 
 ```bash
-# bash（macOS / Linux / Git Bash）
-mkdir -p ~/thomas-sim && cd ~/thomas-sim
-git clone --depth 1 https://github.com/GenzLTD/looma-zervi.git looma-main
-git -C looma-main rev-parse --short HEAD        # 须 0dbf55e
+python3 scripts/thomas-sim-bootstrap.py [--dir D:\sim] [--pin 0dbf55e]
 ```
 
-```powershell
-# PowerShell 5.1+（Surface / szpeter-Win）
-New-Item -ItemType Directory -Force C:\ServBay\tmp\thomas-sim | Out-Null
-Set-Location C:\ServBay\tmp\thomas-sim
-git clone --depth 1 https://github.com/GenzLTD/looma-zervi.git looma-main
-git -C looma-main rev-parse --short HEAD        # 须 0dbf55e
-```
+它按序做五件事，任一步失败即停并打印 `[bootstrap] FAIL: 原因`（退出码 1/2）：
 
-> git_commit 不是 `0dbf55e` → 停，报「钉版漂移」，别继续。
+| 步 | 动作 | 产物 |
+| --- | --- | --- |
+| 1 | `git clone --depth 1` looma-zervi，核 HEAD == `0dbf55e` | `~/thomas-sim/looma-main` |
+| 2 | 从 `.env.example` 生成 `.env`：`SECRET_KEY`/`JWT_SECRET`/`SUPABASE_JWT_SECRET` 随机；`WECHAT_DEV_MODE=true`、`PAYMENT_STUB_MODE=true`、`LLM_PROVIDER_ORDER=deepseek,ollama`；`DEEPSEEK_API_KEY=` 留空 | `backend/.env`（gitignore 内） |
+| 3 | `venv` + `pip install -r requirements.txt`（约 3 分钟） | `backend/.venv` |
+| 4 | 一次性建库：`test_client().get('/health')` 触发 `init_schema` | `backend/data/looma.db` |
+| 5 | `git clone --depth 1` docs 仓（校验器真源） | `~/thomas-sim/docs` |
 
-## Step 2 · 生成 `.env`（随机密钥本机生成，DeepSeek 留空自己填）
+跑完会打印**你接下来要做的两步**（填 key 的行号、起服务命令、校验命令），照抄即可。
 
-在 `looma-main/backend` 里跑这段（两端通用，只依赖 Python）：
+常用开关：`--skip-install`（只克隆+配 .env）、`--no-db`、`--skip-docs`、`--dir <路径>`。
+
+# 2. 一条命令校验
+
+先起服务（**第二个终端**，别 nohup）：
 
 ```bash
-cd ~/thomas-sim/looma-main/backend
-python3 - <<'PY'
-import secrets, pathlib, re
-src = pathlib.Path(".env.example").read_text(encoding="utf-8")
-ov = {
-  "SECRET_KEY": secrets.token_hex(32),
-  "JWT_SECRET": secrets.token_hex(32),
-  "SUPABASE_JWT_SECRET": secrets.token_hex(32),   # 本地 HS256 闭环，不需要 Supabase 云
-  "WECHAT_DEV_MODE": "true",
-  "PAYMENT_STUB_MODE": "true",
-  "LLM_PROVIDER_ORDER": "deepseek,ollama",
-  "DEEPSEEK_API_KEY": "",                          # ← 你自己贴 sk-…
-}
-out = []
-for line in src.splitlines():
-    m = re.match(r"^([A-Z0-9_]+)=", line)
-    if m and m.group(1) in ov:
-        out.append("%s=%s" % (m.group(1), ov.pop(m.group(1))))
-    else:
-        out.append(line)
-out += ["%s=%s" % (k, v) for k, v in ov.items()]
-pathlib.Path(".env").write_text("\n".join(out) + "\n", encoding="utf-8")
-print("env written, key left empty for you to fill")
-PY
-git check-ignore -v .env        # 必须命中 .gitignore，否则停
+cd ~/thomas-sim/looma-main/backend && .venv/bin/python run.py      # Windows: .venv\Scripts\python run.py
 ```
 
-然后**自己**编辑 `.env`，把 `DEEPSEEK_API_KEY=` 后面贴上 key（别贴进聊天/别提交）。
-
-## Step 3 · venv + 依赖
+再回第一个终端：
 
 ```bash
-# macOS / Linux
-python3 -m venv .venv && .venv/bin/python -m pip install -q -U pip
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -V
-```
-
-```powershell
-# Windows
-python -m venv .venv
-.venv\Scripts\python -m pip install -q -U pip
-.venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python -V
-```
-
-> 装不上先看 Python 版本：**3.13 缺某个轮子就换 3.12 venv**，别硬怼（Dell 在 3.13.14 上是全绿的，但不保证每台机同理）。
-
-## Step 4 · 一次性建库（**顺序关键**）
-
-```bash
-# macOS / Linux
-.venv/bin/python -c "from src.app import create_app; a=create_app('development'); print('health', a.test_client().get('/health').status_code)"
-# Windows: 换成 .venv\Scripts\python
-```
-
-首请求触发 `before_request → init_schema`，产出 `data/looma.db`（约 960 KB）。出现一条 `Pre-migration ALTER TABLE users ... no such table` 是**新库正常噪声**。
-
-## Step 5 · 认账认人烟测（期望 exit 0，PASS 8/8）
-
-```bash
-.venv/bin/python scripts/smoke_servbay_money_identity.py; echo "EXIT=$?"    # Windows 用 .venv\Scripts\python
-```
-
-> ⚠️ **必须先 Step 4 再跑这步**。库不存在时脚本直接 `exit 2` 并打印「库文件不存在」——这是 Dell 首版文档的顺序错误，已在此纠正。
-
-## Step 6 · 起后端
-
-开**第二个终端**（前台跑，别 nohup）：
-
-```bash
-cd ~/thomas-sim/looma-main/backend && .venv/bin/python run.py
-```
-
-`FLASK_PORT` 被占就 `FLASK_PORT=5210 .venv/bin/python run.py`（Windows：`$env:FLASK_PORT=5210; .venv\Scripts\python run.py`）。
-
-冒烟确认：`curl -s http://127.0.0.1:5200/health`（Windows 用 `Invoke-RestMethod http://127.0.0.1:5200/health`，**PowerShell 的 curl 是 Invoke-WebRequest 别名**）。
-
-## Step 7 · 跑校验器（一锤定音）
-
-```bash
-# 从 docs 仓取脚本（真源，别用别处副本）；注意用 venv 的 python，系统 python3 缺依赖
-git clone --depth 1 https://github.com/GenzLTD/docs.git ~/thomas-sim/docs
-~/thomas-sim/looma-main/backend/.venv/bin/python \
-  ~/thomas-sim/docs/scripts/thomas-sim-verify.py \
+~/thomas-sim/looma-main/backend/.venv/bin/python ~/thomas-sim/docs/scripts/thomas-sim-verify.py \
   --backend ~/thomas-sim/looma-main/backend \
   --base-url http://127.0.0.1:5200
 ```
 
-```powershell
-git clone --depth 1 https://github.com/GenzLTD/docs.git C:\ServBay\tmp\thomas-sim\docs
-Set-Location C:\ServBay\tmp\thomas-sim\looma-main\backend
-.venv\Scripts\python C:\ServBay\tmp\thomas-sim\docs\scripts\thomas-sim-verify.py `
-  --backend C:\ServBay\tmp\thomas-sim\looma-main\backend `
-  --base-url http://127.0.0.1:5200
+无 key：末尾加 `--no-llm`（跳过 consent/ask，输出 `verdict: PARTIAL:B-only`，**不算 PASS**）。
+
+校验器只用标准库，不依赖 curl/jq，Windows 与 macOS 行为一致。它会打印 10 行表格：
+
+```
+health.status              PASS 200
+health.deploy_track        PASS looma
+health.git_commit          PASS 0dbf55e（期望 0dbf55e…）
+health.llm                 PASS deepseek configured=True
+token.sign                 PASS len=651 email=sim.<hostname>@sim.local
+auth.profile               PASS status=200
+consent.grant              PASS status=200
+ask.rag                    PASS status=200 intent=rag tokens=2108 answer_len=213 2.2s
+ledger.id==principal_sub   PASS id=8871061e-… principal_sub=8871061e-…
+ledger.binding             PASS supabase_uid=… email_hash=…
+verdict: PASS
 ```
 
-期望末行 `verdict: PASS`（10 项全 PASS）。把**完整输出**贴回来，不要只贴结论。
+# 3. 什么算 PASS（6 条，缺一不算）
 
-# 4. 结果回填表
+| # | 判据 | 证据行 |
+| --- | --- | --- |
+| 1 | `/health` 200，`deploy_track=looma`、`git_commit` 以钉版 sha 开头、`llm_configured=true`、`llm_provider=deepseek` | `health.*` 四行 |
+| 2 | 本地 HS256 代签成功（不碰 Supabase 云） | `token.sign` |
+| 3 | `/v1/auth/profile` 200 | `auth.profile` |
+| 4 | `/v1/compliance/consent/grant` 200 | `consent.grant` |
+| 5 | `/v1/ask` 200 且 **`intent=rag`** 且 **`tokens_used>0`** 且 answer 非空 | `ask.rag`（自动加 nonce 破缓存） |
+| 6 | `users.id == principal_sub`，`supabase_uid`/`email_hash` 非空 | `ledger.*` 两行 |
 
-| 机 | 系统 | Python | 依赖 | 烟测 | 校验器 | ask（intent / tokens / 耗时） | 备注 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Dell（已完成） | Win11 | 3.13.14 | ✅ 3m11s | ✅ 8/8 | ✅ PASS 10/10 | rag / 2128–45912 / 2.2–46s | 首次建库 983 KB |
-| Mac | | | | | | | |
-| Surface | | | | | | | |
-| szpeter-Win | | | | | | | |
+外加 `scripts/smoke_servbay_money_identity.py` **exit 0**（认账认人 8 项：register 201 → order 201 stub → notify 200 → tier=supporter → 冲突 openid 409 `ambiguous_subject` → purge 后 users_left=0）。
 
-# 5. 已知坑（Dell 实测踩过）
+三种合法结论，**只认这三种**：
+
+| 输出 | 含义 | 能不能算完成 |
+| --- | --- | --- |
+| `verdict: PASS` + 烟测 exit 0 | Slice B + D 全通 | ✅ 算 |
+| `verdict: PARTIAL:B-only` | 只验了 B（无 key / 无外网） | ⚠️ 半程，需注明原因 |
+| `verdict: FAIL:<项>` | 具体哪项失败 | ❌ 不算，贴原始输出 |
+
+# 4. 钉版核对（跑前 5 秒）
+
+```bash
+gh api repos/GenzLTD/looma-zervi/git/refs/heads/main --jq .object.sha    # 0dbf55e…
+gh api repos/GenzLTD/Vultr-Genzltd/git/refs/heads/main --jq .object.sha  # eb7b258…
+gh api repos/GenzLTD/gfcc/git/refs/heads/main --jq .object.sha           # 1474d37…
+```
+
+任一漂移 → 停，报「金标准已漂移，需重钉」，**不要自行改手册**。
+
+# 5. 附录 A · 手工路径（bootstrap 不可用时）
+
+```bash
+mkdir -p ~/thomas-sim && cd ~/thomas-sim
+git clone --depth 1 https://github.com/GenzLTD/looma-zervi.git looma-main
+git -C looma-main rev-parse --short HEAD        # 须 0dbf55e
+cd looma-main/backend
+
+# 生成 .env（同 bootstrap 逻辑；也可手抄 .env.example 后改 6 行）
+python3 - <<'PY'
+import secrets, pathlib, re
+src = pathlib.Path(".env.example").read_text(encoding="utf-8")
+ov = {"SECRET_KEY": secrets.token_hex(32), "JWT_SECRET": secrets.token_hex(32),
+      "SUPABASE_JWT_SECRET": secrets.token_hex(32), "WECHAT_DEV_MODE": "true",
+      "PAYMENT_STUB_MODE": "true", "LLM_PROVIDER_ORDER": "deepseek,ollama",
+      "DEEPSEEK_API_KEY": ""}
+out = []
+for line in src.splitlines():
+    m = re.match(r"^([A-Z0-9_]+)=", line)
+    out.append("%s=%s" % (m.group(1), ov.pop(m.group(1))) if m and m.group(1) in ov else line)
+out += ["%s=%s" % (k, v) for k, v in ov.items()]
+pathlib.Path(".env").write_text("\n".join(out) + "\n", encoding="utf-8")
+PY
+git check-ignore -v .env        # 必须命中，否则停
+
+python3 -m venv .venv && .venv/bin/python -m pip install -q -U pip
+.venv/bin/python -m pip install -r requirements.txt
+
+# 建库（必须先建库，再跑烟测）
+.venv/bin/python -c "from src.app import create_app; a=create_app('development'); print('health', a.test_client().get('/health').status_code)"
+.venv/bin/python scripts/smoke_servbay_money_identity.py; echo "EXIT=$?"
+```
+
+Windows：`.venv\Scripts\python`，其余同。
+
+# 6. 已知坑（11 条，都是实测踩过的）
 
 | # | 现象 | 真因 / 处置 |
 | --- | --- | --- |
-| 1 | 烟测 `exit 2`「库文件不存在」 | 没先建库；按 Step 4 顺序来 |
+| 1 | 烟测 `exit 2`「库文件不存在」 | 没先建库；先跑一次性建库那条 |
 | 2 | `/ask` 秒回、`tokens_used=0` | 命中 `greeting`/`job_match` **模板意图**，没走 LLM；换 query 命中 `rag` |
-| 3 | `/ask` 403 `consent_required` | 合规闸生效（**设计如此**）；先 `POST /v1/compliance/consent/grant {"scopes":["ask_rag"]}` |
-| 4 | 找不到 `/v1/consent/grant` | 真实路径是 `/v1/compliance/consent/grant` |
-| 5 | 同一 query 耗时 2s vs 46s | 模型与 `top_k` 导致，**不作判据**；只认 `intent` + `tokens>0` |
-| 6 | `pip install` 报缺轮子 | Python 3.13 兼容问题，换 3.12 venv |
-| 7 | Mac `timeout: command not found` | bash 3.2 无 GNU 工具，本流程不依赖 |
-| 8 | PowerShell 用 `&&` 报错 | 5.1 不支持，分步执行或 `;` |
-| 9 | 同一 query 第二次跑 `tokens_used=None` | **答案缓存命中**（不是失败）；校验器默认给 query 加随机后缀，别用 `--no-nonce` 复跑 |
+| 3 | 同一 query 二跑 `tokens_used=None` | **答案缓存命中**（不是失败）；校验器默认给 query 加随机 nonce，别用 `--no-nonce` |
+| 4 | `/ask` 403 `consent_required` | 合规闸生效（**设计如此**）；先 `grant {"scopes":["ask_rag"]}` |
+| 5 | 找不到 `/v1/consent/grant` | 真实路径 `/v1/compliance/consent/grant` |
+| 6 | 同 query 耗时 2s vs 46s | 模型与 `top_k` 差异，**不作判据**；只认 `intent` + `tokens>0` |
+| 7 | `pip install` 报缺轮子 | Python 3.13 兼容问题，换 3.12 venv |
+| 8 | Mac `timeout: command not found` | bash 3.2 无 GNU 工具；本流程不依赖 |
+| 9 | PowerShell 用 `&&` 报错 | 5.1 不支持；分步执行或 `;` |
 | 10 | 校验器报「backend 目录不对」 | 路径要指到 `looma-main/backend`（含 `src/`），不是仓根 |
+| 11 | 校验器报「本地代签失败」 | 用了系统 python 而非 venv 的解释器 |
 
-# 6. 复跑禁令
+# 7. 复跑禁令
 
-1. **不许口头 PASS**：只认校验器 `verdict: PASS` + 烟测 `EXIT=0`，缺一即不算。
+1. **不许口头 PASS / 二手转述**：只认 `verdict:` 行 + 烟测 `EXIT=` 行，缺一不算。
 2. `.env` 永不提交；DeepSeek key 只在本机，不进聊天记录、不进 PR。
-3. 仿真目录与联调工作树**物理隔离**；跑完可整目录删，零污染。
-4. 不要 apply `planetx` 联调 patch 到仿真目录（开关 `true` 会造出假同账）。
-5. 本手册只覆盖 Slice B/D；Docker 五服务（含 `gfcc-kernel` 按 SOURCE.json 构建）是第二刀，另开文档。
+3. 仿真目录与联调工作树**物理隔离**（别在 `C:\ServBay\www\*`、`~/THOMAS/*` 里跑）；跑完可整目录删。
+4. 不要 `git stash`、不要 `git add .`、不要 commit 到 main。
+5. 不要把 `planetx` 联调 patch apply 回来（开关 `true` 会造出假同账）。
+6. 本手册只覆盖 Slice B/D；Docker 五服务（`gfcc-kernel` 按 SOURCE.json 构建）是第二刀，另开文档。
 
-# 7. 与四机对拍的关系
+# 8. 结果回填表
 
-对拍（`four-machine-sg017-align.md`）验的是**仓库与 SG 版本同账**；本手册验的是**每台机能否本地把蓝图 Slice B/D 跑实**。两者独立：对拍 PASS 不代表仿真 PASS，反之亦然。仿真结果回填 §4 表即可，不并入对拍矩阵。
+| 机 | 系统 | Python | bootstrap | 烟测 | verify | ask（intent / tokens / 耗时） | 备注 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Dell | Win11 | 3.13.14 | ✅ 手工路径 | ✅ 8/8 | ✅ PASS 10/10 | rag / 1812–45912 / 1.9–46s | 连跑两次均 PASS |
+| Mac | | | | | | | |
+| Surface | | | | | | | |
+| szpeter-Win | | | | | | | |
+| 华为机（矩阵行待确认） | | | | | | | |
+
+# 9. 与四机对拍的关系
+
+对拍（`four-machine-sg017-align.md`）验的是**仓库与 SG 版本同账**；本手册验的是**这台机器能否本地把 Slice B/D 跑实**。两者独立：对拍 PASS ≠ 仿真 PASS。仿真结果只回填 §8，不并入对拍矩阵。

@@ -81,6 +81,8 @@ def main():
                     help="须命中 rag 意图的 query（模板意图不烧 token，验不出 LLM）")
     ap.add_argument("--no-nonce", action="store_true",
                     help="不追加随机后缀；默认追加，避免命中答案缓存导致 tokens_used=None")
+    ap.add_argument("--no-llm", action="store_true",
+                    help="没有 DeepSeek key 时跳过 consent/ask：只验 Slice B，结果记 PARTIAL（不算 PASS）")
     args = ap.parse_args()
 
     backend = os.path.abspath(args.backend)
@@ -124,28 +126,32 @@ def main():
     st, prof = http(base + "/v1/auth/profile", token=token, timeout=30)
     add("auth.profile", st == 200, "status=%s %s" % (st, str(prof)[:80]))
 
-    # 3) 合规授权
-    st, cons = http(base + "/v1/compliance/consent/grant", "POST",
-                    {"scopes": ["ask_rag"]}, token=token, timeout=30)
-    add("consent.grant", st in (200, 201), "status=%s %s" % (st, str(cons)[:80]))
+    # 3) 合规授权 + 4) 端到端 /ask（真打 LLM）
+    if args.no_llm:
+        print("%-26s %-4s %s" % ("consent.grant", "SKIP", "--no-llm"))
+        print("%-26s %-4s %s" % ("ask.rag", "SKIP", "--no-llm"))
+    else:
+        st, cons = http(base + "/v1/compliance/consent/grant", "POST",
+                        {"scopes": ["ask_rag"]}, token=token, timeout=30)
+        add("consent.grant", st in (200, 201), "status=%s %s" % (st, str(cons)[:80]))
 
-    # 4) 端到端 /ask（真打 LLM）；query 带 nonce 以绕开答案缓存（缓存命中时 tokens_used=None）
-    q = args.query if args.no_nonce else "%s（校验 %s）" % (args.query, uuid_hex()[:8])
-    t0 = time.time()
-    st, ask = http(base + "/v1/ask", "POST", {"query": q}, token=token, timeout=240)
-    dt = time.time() - t0
-    intent = ask.get("intent")
-    tokens = ask.get("tokens_used") or 0
-    answer = ask.get("answer") or ""
-    ok = st == 200 and intent == "rag" and tokens > 0 and len(answer) > 20
-    add("ask.rag", ok, "status=%s intent=%s tokens=%s answer_len=%d %.1fs"
-        % (st, intent, tokens, len(answer), dt))
-    if st == 200 and tokens == 0 and len(answer) > 20:
-        print("      提示：tokens=0 多为答案缓存命中（tokens_used=None）；用默认 nonce 或换 query 重跑")
-    if st == 403:
-        print("      提示：403 consent_required 说明合规闸生效；上面的 consent.grant 若 FAIL，先修它")
-    if st == 200 and intent != "rag":
-        print("      提示：intent=%s 是模板应答（tokens=0），换 --query 命中 rag 才算验到 LLM" % intent)
+        # query 带 nonce 以绕开答案缓存（缓存命中时 tokens_used=None）
+        q = args.query if args.no_nonce else "%s（校验 %s）" % (args.query, uuid_hex()[:8])
+        t0 = time.time()
+        st, ask = http(base + "/v1/ask", "POST", {"query": q}, token=token, timeout=240)
+        dt = time.time() - t0
+        intent = ask.get("intent")
+        tokens = ask.get("tokens_used") or 0
+        answer = ask.get("answer") or ""
+        ok = st == 200 and intent == "rag" and tokens > 0 and len(answer) > 20
+        add("ask.rag", ok, "status=%s intent=%s tokens=%s answer_len=%d %.1fs"
+            % (st, intent, tokens, len(answer), dt))
+        if st == 200 and tokens == 0 and len(answer) > 20:
+            print("      提示：tokens=0 多为答案缓存命中（tokens_used=None）；用默认 nonce 或换 query 重跑")
+        if st == 403:
+            print("      提示：403 consent_required 说明合规闸生效；上面的 consent.grant 若 FAIL，先修它")
+        if st == 200 and intent != "rag":
+            print("      提示：intent=%s 是模板应答（tokens=0），换 --query 命中 rag 才算验到 LLM" % intent)
 
     # 5) 账本主键
     if not os.path.exists(db_path):
@@ -173,6 +179,9 @@ def main():
     if bad:
         print("verdict: FAIL:%s" % ", ".join(r[0] for r in bad))
         sys.exit(1)
+    if args.no_llm:
+        print("verdict: PARTIAL:B-only（Slice B 通过；Slice D 未验，**不算 PASS**）")
+        sys.exit(0)
     print("verdict: PASS")
     sys.exit(0)
 
