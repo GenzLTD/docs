@@ -140,3 +140,16 @@ verdict=<PASS|PARTIAL:...|FAIL:...>
 - 生产账号会写 `login` 审计，属正常；脚本不注册、不改资料、不写业务表。
 - 不要在四机同时开本地联调栈再跑，那会连到各自本地库，`sub` 必然不同（假不同账）。
 - 假账号实测：`login_http=401 login_err=unauthorized`（说明端点在验密码，不是空壳）；假 token 走 bridge 得 401（在验签）。
+
+## 七、四机进度（滚动更新）
+
+| 机器 | 时间 | `login_user_id` | `principal_sub` | `circle_sub` | verdict | 回执 |
+|---|---|---|---|---|---|---|
+| Dell | 23:1x | `9ee721d3-…f901` | 同 | 同 | PASS | `results/thomas-same-sub-dell-2026-11-06.md` |
+| szpeter-Win | 23:1x | `9ee721d3-…f901` | 同 | 同 | PASS | `results/thomas-same-sub-szpeter-2026-11-06.md` |
+| Mac | — | — | — | — | **待跑** | — |
+| Surface | — | — | — | — | **待跑** | — |
+
+两台已跑机器的四个值逐字段相同（除 `entry` 标签），`bridge_http` / `circle_http` 均 200。
+
+**仍未覆盖**：跨 provider（邮箱 vs 微信 vs 华为）是否合并到同一 principal。本轮四机都用邮箱密码，只证「同账号跨机同账」。
