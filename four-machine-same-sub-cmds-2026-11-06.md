@@ -148,11 +148,16 @@ verdict=<PASS|PARTIAL:...|FAIL:...>
 | Dell | 23:1x | `9ee721d3-…f901` | 同 | 同 | PASS | `results/thomas-same-sub-dell-2026-11-06.md` |
 | szpeter-Win | 23:1x | `9ee721d3-…f901` | 同 | 同 | PASS | `results/thomas-same-sub-szpeter-2026-11-06.md` |
 | Surface | 23:2x | `9ee721d3-…f901` | 同 | 同 | PASS | `results/thomas-same-sub-surface-2026-11-06.md` |
-| Mac | — | — | — | — | **待跑** | — |
+| Mac | 23:2x | `9ee721d3-…f901` | 同 | 同 | PASS¹ | `results/thomas-same-sub-mac-2026-11-06.md` |
 
-三台已跑机器的四个值逐字段相同（除 `entry` 标签），`bridge_http` / `circle_http` 均 200。
+¹ Mac 首跑 `verdict=PARTIAL:bridge-0`（`_ssl.c:1112 handshake timed out`，TLS 握手 20s 未完成），
+原样重跑即 `PASS`。两份输出都留档，未删。`bridge_http=0` 是**连不上**，不是 401 / 501。
 
-**已跑机器**：Dell（`D:\ServBay\packages\python\3.12\python.exe`）、szpeter-Win（`python` 可用）、
-Surface（`python` 可用）。Dell 是唯一踩到 ServBay shim（`packages\python\current` 空目录）的机器。
+**四机齐，`同 sub 复扫` 由 `NOT COVERED` 翻 PASS**。四个值（`login_user_id` / `jwt_sub` /
+`principal_sub` / `circle_sub`）跨四机全等 = `9ee721d3-7fbe-4bfc-8776-6fce3a52f901`，
+`bridge_http` / `circle_http` 均 200。汇总见 `results/thomas-same-sub-summary-2026-11-06.md`。
+
+**各机解释器**：Dell 用 `D:\ServBay\packages\python\3.12\python.exe`（唯一踩到 ServBay shim 空 `current` 的机器）、
+szpeter-Win / Surface 的 `python` 直接可用、Mac 用 Homebrew `python3`（系统自带 3.9.6 不可用）。
 
 **仍未覆盖**：跨 provider（邮箱 vs 微信 vs 华为）是否合并到同一 principal。本轮四机都用邮箱密码，只证「同账号跨机同账」。
