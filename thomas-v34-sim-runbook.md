@@ -42,7 +42,7 @@ Windows 把 `python3` 换成 `python`，路径换 `C:\...`。**没有 key 就在
 **贴回来什么**（只贴这两种，别只贴结论）：
 
 ```
-机器：<华为 / Mac / Surface / szpeter-Win>   OS：<...>   Python：<...>
+机器：<Dell / Mac / Surface / 华为机(szpeter)>   OS：<...>   Python：<...>
 --- bootstrap 末 5 行 ---
 --- verify 完整输出（含 verdict 行）---
 ```
@@ -208,8 +208,7 @@ Windows：`.venv\Scripts\python`，其余同。
 | Dell | Win11 | 3.13.14 | ✅ 手工路径 | ✅ 8/8 | ✅ PASS 10/10 | rag / 1812–45912 / 1.9–46s | 连跑两次均 PASS |
 | Mac（Jason's MacBook Air） | macOS 26.7.2 / arm64 | 3.12.13（Homebrew；系统 `python3`=3.9.6 不可用） | ✅ 钉版 `0dbf55e`；首次 clone docs 被 GitHub 443 打断 → 用同 commit `9400f6b` 的已有副本补上（`--skip-docs`） | 未报 | ✅ PASS 10/10 | rag / 6882 / 6.9s | 首跑误加 `--no-llm` 得 PARTIAL；按坑 16 去掉后 10/10 升 PASS（key 来自 shell env，未写入 `.env`） |
 | Surface（host `szben`，回执自标「zervi」） | Win11 10.0.26300 | 3.13.14 | ✅ 钉版 `0dbf55e`；pip 走镜像 + `--skip-install` 补完 | 未报（待补） | ✅ PASS 10/10 | rag / 35873 / 36.6s | 完整 10 行输出已贴回；docs 副本被转 CRLF → `tr -d '\r'` 还原 `27ce911c` 后跑校验（内容零漂移）；服务仍开在 `:5200` |
-| szpeter-Win（路径 `C:\Users\HUAWEI\`，疑与「华为机」同机，待确认） | Win11 10.0.26300 | 3.13.13 | ✅ 钉版 `0dbf55e`；exit 0，db 960 KB | 未做（待补） | ✅ PASS 10/10（**首跑 FAIL:ask.rag**） | rag / 6451 / 6.5s | 首跑自有 key 撞 DeepSeek **402 余额不足**（`tokens=10575` 但 `answer_len=13`）；换 `looma-zervi/backend/.env` 的 key 复跑 PASS。回执已归档 `results/thomas-sim-szpeter-2026-11-06.md`（#62） |
-| 华为机（矩阵行待确认） | | | | | | | 若与 szpeter-Win 同机（其回执 workdir 为 `C:\Users\HUAWEI\`），此行应删并把结论并入上一行；待确认 |
+| 华为机 = szpeter-Win（workdir `C:\Users\HUAWEI\`） | Win11 10.0.26300 | 3.13.13 | ✅ 钉版 `0dbf55e`；exit 0，db 960 KB | 未做（待补） | ✅ PASS 10/10（**首跑 FAIL:ask.rag**） | rag / 6451 / 6.5s | 首跑自有 key 撞 DeepSeek **402 余额不足**（`tokens=10575` 但 `answer_len=13`）；换 `looma-zervi/backend/.env` 的 key 复跑 PASS。回执已归档 `results/thomas-sim-szpeter-2026-11-06.md`（#62） |
 
 # 9. 与四机对拍的关系
 
