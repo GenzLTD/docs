@@ -103,11 +103,15 @@
 
 `core_schema` / `product_schema` 两份 DDL，同库不拆文件；FK 只许产品→`users.id`；完成判据 = 两份 DDL 可独立建库 + 锚 B/锚 C 绿。
 
-## 7. 刀 2 dry-run 结果（Dell 本机，回填区）
+## 7. 刀 2 dry-run 结果（Dell 本机，已执行 2026-11-07）
 
-- 环境：`tmp-archv3/looma-main` @`0dbf55e`（venv + .env 齐备），分支 `core-extract-dryrun`。
-- diff 统计口径：**移动文件数 / import 改动文件数 / 删除行数=0（只搬不改逻辑）**。
-- 结果：待回填。
+- 环境：`tmp-archv3/looma-main` @`0dbf55e`（venv + .env 齐备），分支 `core-extract-dryrun`（本地 commit `719f95d`，**不推送、不提 PR**；验完已切回 main，分支留档可弃）。
+- **diff 统计**：21 模块物理搬入 `src/thomas_core/`（git rename 17 + 4 因旧路径留 shim 记作新增）；34 文件 import 改写；6 新增文件（4 shim + 2 `__init__`）；合计 57 文件，+346/−328（零逻辑删除文件，numstat 0-add 文件数 = 0）。
+- **dry-run 发现 #1（重要）**：冻结锚自身引用旧路径——verify 脚本 L116 `from src.api.auth.jwt_handler import …`、smoke 脚本 L44 `from src.identity.ledger_subject import …`。⇒ 追加 **4 个薄 re-export shim**（`src/api/auth/__init__.py`、`src/api/auth/jwt_handler.py`、`src/identity/__init__.py`、`src/identity/ledger_subject.py`），冻结锚 sha 保持不变（smoke 复核 = `5b47a5c3…`）。shim 删除时点 = 锚 v2 发布（RFC §1 三脚本换版时一并清）。
+- **verdict**：
+  - 锚 B：`verdict: PASS`（10/10），`ask.rag intent=rag tokens=5735 answer_len=215`（真 LLM），`ledger.id==principal_sub PASS`（R1 键位在分包后仍成立）；
+  - 锚 C：`PASS 8/8`，exit 0（register 201 → order 201 stub → notify 200 → status `tier=supporter` + `principal_sub` 正确 → 冲突 openid 409 `ambiguous_subject` → purge 清场 0 残留）。
+- 结论：刀 2 可执行，判据全绿；刀 3/4 开工前置条件（RFC 合入 + 刀 2 本机绿）已满足后半。
 
 ## 8. 新仓触发条款（本轮不建仓）
 
