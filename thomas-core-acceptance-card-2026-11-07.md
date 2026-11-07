@@ -73,7 +73,8 @@ echo "verdict: $(if [ -n "$fail" ]; then echo "FAIL:${fail#,}"; else echo PASS; 
 | 症状 | 判读 |
 |---|---|
 | 连接超时 / Host is down | 不同网段，非 Dell 故障 → 见 §七，勿反复重试 |
-| login 401 | 账号不存在（打到了别的库）→ 回报，勿 register |
+| login 401（**跨机打 Dell**） | 账号不存在 = 打到了别的库 → 回报，勿 register |
+| login 401（**本机核 :5300**） | 本机 `data/looma.db` 是新建空库 → **已授权 register 本机建号**，回执写 `created=True`，不算失败 |
 | ask `intent=unknown` 且答案是 PlanetX 人格话术 | **客户端编码问题**：Body 没走 UTF-8 字节 → 用 §二/§三 的写法 |
 | ask `tokens=null` 但 answer 正常 | 命中答案缓存 → query 加 nonce |
 | ask tokens=0 / 报 key 错 | Dell DeepSeek key 问题 → 回报 |
@@ -118,3 +119,33 @@ $env:FLASK_PORT = "5300"; $env:DEEPSEEK_API_KEY = "<你的 key>"
 
 - 2026-11-07 08:32 首版：地址含 `26.26.26.1` 备选。
 - 2026-11-07 08:50 修订：① `26.26.26.1` 判为 LetsTAP 出站网卡不可达，移除；② PowerShell 改 UTF-8 字节 Body（修复 Surface `intent=unknown` 假失败，Dell 侧已复现定性：mangled→unknown/PlanetX 兜底，UTF-8→rag）；③ query 加 nonce（避免缓存导致 tokens=null）；④ 新增 §七 跨网处置。
+
+## 八、回执汇总（Phase 0 判据 4/4）
+
+| 机 | 拓扑 | core commit | verdict | 实据 | 时间 |
+|---|---|---|---|---|---|
+| Dell | 本机 `:5300` | `7222bd1`（core 进程 tip） | **PASS** | register 201 / login 200 / consent 200 / ask.rag tokens=3530 / `:5200` 共存 PASS | 11-07 08:2x |
+| Mac | 本机 `:5300` | `78b0b87` | **PASS** | health+health.bp+login(`created=True`, uid `882f91bf…`)+consent+ask.rag **tokens=7061** | 11-07 08:59 +0800 |
+| szpeter-Win | 本机 `:5300` | `78b0b87` | **待回执** | 首轮 `FAIL:login`（本机空库无号，已 STOP 未建号）→ 已授权 register，待重跑 | — |
+| Surface | 跨机 → Dell `192.168.3.44:5300` | `7222bd1` | **待重跑** | 首轮 `FAIL:ask.rag`（PS 5.1 Body 无 charset → 中文压成 `?` → `intent=unknown`/PlanetX 兜底）；health/login/consent 已 PASS | 11-07 08:4x |
+
+判定口径：本机核 `created=True` 属**正常**（各机 DB 独立），不计失败；`ask.rag` 以 `intent=rag 且 tokens_used>0` 为唯一判据。
+
+## 变更记录（续）
+
+- 2026-11-07 08:58 补：§五 STOP 拆两档——跨机 401 仍 STOP；**本机核 401 改判「授权 register 建号」**（szpeter 首轮 `FAIL:login` 即此因，非故障）；§八 新增回执汇总表。
+
+## 八、回执汇总（Phase 0 判据 4/4）
+
+| 机 | 拓扑 | core commit | verdict | 实据 | 时间 |
+|---|---|---|---|---|---|
+| Dell | 本机 `:5300` | `7222bd1`（core 进程 tip） | **PASS** | register 201 / login 200 / consent 200 / ask.rag tokens=3530 / `:5200` 共存 PASS | 11-07 08:2x |
+| Mac | 本机 `:5300` | `78b0b87` | **PASS** | health+health.bp+login(`created=True`, uid `882f91bf…`)+consent+ask.rag **tokens=7061** | 11-07 08:59 +0800 |
+| szpeter-Win | 本机 `:5300` | `78b0b87` | **待回执** | 首轮 `FAIL:login`（本机空库无号，已 STOP 未建号）→ 已授权 register，待重跑 | — |
+| Surface | 跨机 → Dell `192.168.3.44:5300` | `7222bd1` | **待重跑** | 首轮 `FAIL:ask.rag`（PS 5.1 Body 无 charset → 中文压成 `?` → `intent=unknown`/PlanetX 兜底）；health/login/consent 已 PASS | 11-07 08:4x |
+
+判定口径：本机核 `created=True` 属**正常**（各机 DB 独立），不计失败；`ask.rag` 以 `intent=rag 且 tokens_used>0` 为唯一判据。
+
+## 变更记录（续）
+
+- 2026-11-07 08:58 补：§五 STOP 拆两档——跨机 401 仍 STOP；**本机核 401 改判「授权 register 建号」**（szpeter 首轮 `FAIL:login` 即此因，非故障）；§八 新增回执汇总表。
