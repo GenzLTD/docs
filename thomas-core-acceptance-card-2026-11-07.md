@@ -126,7 +126,7 @@ $env:FLASK_PORT = "5300"; $env:DEEPSEEK_API_KEY = "<你的 key>"
 |---|---|---|---|---|---|
 | Dell | 本机 `:5300` | `7222bd1`（core 进程 tip） | **PASS** | register 201 / login 200 / consent 200 / ask.rag tokens=3530 / `:5200` 共存 PASS | 11-07 08:2x |
 | Mac | 本机 `:5300` | `78b0b87` | **PASS** | health+health.bp+login(`created=True`, uid `882f91bf…`)+consent+ask.rag **tokens=7061** | 11-07 08:59 +0800 |
-| szpeter-Win | 本机 `:5300` | `78b0b87` | **待回执** | 首轮 `FAIL:login`（本机空库无号，已 STOP 未建号）→ 已授权 register，待重跑 | — |
+| szpeter-Win | 本机 `:5300` | `78b0b87` | **PASS** | health+health.bp+login(`created=True`)+consent+ask.rag **tokens=11021**（首轮 `FAIL:login` = 本机空库无号，授权 register 后通过） | 11-07 09:04 Asia/Shanghai |
 | Surface | 跨机 → Dell `192.168.3.44:5300` | `7222bd1` | **待重跑** | 首轮 `FAIL:ask.rag`（PS 5.1 Body 无 charset → 中文压成 `?` → `intent=unknown`/PlanetX 兜底）；health/login/consent 已 PASS | 11-07 08:4x |
 
 判定口径：本机核 `created=True` 属**正常**（各机 DB 独立），不计失败；`ask.rag` 以 `intent=rag 且 tokens_used>0` 为唯一判据。
@@ -134,18 +134,4 @@ $env:FLASK_PORT = "5300"; $env:DEEPSEEK_API_KEY = "<你的 key>"
 ## 变更记录（续）
 
 - 2026-11-07 08:58 补：§五 STOP 拆两档——跨机 401 仍 STOP；**本机核 401 改判「授权 register 建号」**（szpeter 首轮 `FAIL:login` 即此因，非故障）；§八 新增回执汇总表。
-
-## 八、回执汇总（Phase 0 判据 4/4）
-
-| 机 | 拓扑 | core commit | verdict | 实据 | 时间 |
-|---|---|---|---|---|---|
-| Dell | 本机 `:5300` | `7222bd1`（core 进程 tip） | **PASS** | register 201 / login 200 / consent 200 / ask.rag tokens=3530 / `:5200` 共存 PASS | 11-07 08:2x |
-| Mac | 本机 `:5300` | `78b0b87` | **PASS** | health+health.bp+login(`created=True`, uid `882f91bf…`)+consent+ask.rag **tokens=7061** | 11-07 08:59 +0800 |
-| szpeter-Win | 本机 `:5300` | `78b0b87` | **待回执** | 首轮 `FAIL:login`（本机空库无号，已 STOP 未建号）→ 已授权 register，待重跑 | — |
-| Surface | 跨机 → Dell `192.168.3.44:5300` | `7222bd1` | **待重跑** | 首轮 `FAIL:ask.rag`（PS 5.1 Body 无 charset → 中文压成 `?` → `intent=unknown`/PlanetX 兜底）；health/login/consent 已 PASS | 11-07 08:4x |
-
-判定口径：本机核 `created=True` 属**正常**（各机 DB 独立），不计失败；`ask.rag` 以 `intent=rag 且 tokens_used>0` 为唯一判据。
-
-## 变更记录（续）
-
-- 2026-11-07 08:58 补：§五 STOP 拆两档——跨机 401 仍 STOP；**本机核 401 改判「授权 register 建号」**（szpeter 首轮 `FAIL:login` 即此因，非故障）；§八 新增回执汇总表。
+- 2026-11-07 09:05 补：szpeter-Win 本机 **PASS**（`created=True`、tokens=11021、commit `78b0b87`）→ 进度 3/4；仅剩 Surface 跨机待重跑（编码修正版 PS 块）。
