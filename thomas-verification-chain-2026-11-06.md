@@ -10,8 +10,9 @@
 | 一·四机对拍 | 四台机器的三个仓是否**处在同一套金标准**上 | **四机全 PASS**，tip / 开关 / SG / 脚本 hash 逐字段相同 | 机器侧原始输出，非口头转述 |
 | 二·本地仿真 | 各机**能否本地把 THOMAS v3.4 跑起来** | **四机全 PASS**（10/10），含真 LLM 调用 | `verdict:` 行 + `tokens>0` + `answer_len>0` |
 | 三·同 sub 复扫 | 同一账号从四机登录是否落到**同一个 principal** | **四机全 PASS**，四值全等 `9ee721d3-…f901` | 四机回执逐字段比对 |
+| 四·抽核刀 4 | 核能否**独立进程**运行（`:5300`），三核能力是否可用 | **四机全 PASS（4/4）**，Phase 0 打钩 | `verdict: PASS` + `tokens>0`，见 §12 |
 
-**一句话**：仓对齐了、能跑起来了、身份是同一套了 —— 但「跨 provider（邮箱 / 微信 / 华为）是否合并到同一 principal」仍未覆盖，见 §4.5。
+**一句话**：仓对齐了、能跑起来了、身份是同一套了、核也切出来独立跑了 —— 但「跨 provider（邮箱 / 微信 / 华为）是否合并到同一 principal」仍未覆盖，见 §4.5；`core/product` 两份 schema 尚未接入运行期 init，见 §12.5。
 
 ## 1. 时间线
 
@@ -26,6 +27,11 @@
 | 23:0x | 修 Windows 两坑（bash 语法 / ServBay python shim） | PR #66、#67 |
 | 23:1x | Dell 基线 PASS → szpeter PASS → Surface PASS | PR #68、#69、#70 |
 | 23:2x | Mac 首跑网络超时、重跑 PASS，四机 4/4 | PR #71（main `4456ac9`） |
+| 11-07 07:1x | 刀 0 契约锚 + 刀 1 逐文件清单（实核 21 文件/2,987 行） | PR #74（main `748984c`） |
+| 11-07 07:2x | 刀 2 dry-run：分包 21 模块 + 34 文件 import + 4 shim，锚 10/10 + 8/8 | 分支 `core-extract-dryrun` @`719f95d` |
+| 11-07 07:4x | 刀 3：两份 DDL + 门禁 5 项全绿 | 分支 `feat/core-schema` @`7222bd1` |
+| 11-07 07:4x | 刀 4：`create_core_app()` + `run_core.py`，Dell 本机 PASS | 分支 `feat/core-app` @`78b0b87` |
+| 11-07 08:3x–09:0x | 四机验收：Surface 首轮编码假失败、Mac/szpeter 改本机核（降级拓扑）后全 PASS | 验收卡 + PR #75/#76（main `8e536d3`） |
 
 ## 2. 第一层：四机对拍（验仓）
 
@@ -247,3 +253,66 @@ v4 已吸收且**应予肯定**的：闭环改回已通信号环（不拿信号�
 ---
 
 **记录口径**：本文所有结论均来自机器侧原始输出（`verdict:` 行、表格行、注释块），未使用「某机口头反馈」。失败与返工一并保留：Mac 仿真的 `PARTIAL:B-only`、Mac 同 sub 的 `PARTIAL:bridge-0`、szpeter 仿真的首跑 402、Surface 对拍的 11-05 回退 —— 四处都在各自回执里留了原文。
+
+---
+
+## 12. 抽核三刀与 Phase 0 打钩（2026-11-07 07:15–09:08）
+
+前三层（对拍 / 仿真 / 同 sub）验的是"**现状能跑、身份统一**"；本节验的是"**核能否从 28.6k 行单体里切出来独立跑**"。刀 0/1 见 `thomas-core-extract-rfc-2026-11-07.md`（PR #74，main `748984c`）。
+
+### 12.1 三刀与留档分支
+
+| 刀 | 内容 | 分支 / tip | 判据结果 |
+|---|---|---|---|
+| 0 | 契约锚三脚本 hash 钉死 | bootstrap `dd608354…` / verify `27ce911c…` / smoke `5b47a5c3…` @looma `0dbf55e` | 锚可复用 |
+| 1 | 逐文件进/不进清单 | 21 文件 / 2,987 行（原估 1,600 漏 auth_routes 577 + compliance 包 443 + quota 249） | 清单 + 依赖方向图入 RFC |
+| 2 | 物理分包 dry-run | `core-extract-dryrun` @`719f95d`（已推，**不合**） | verify **10/10** + smoke **8/8 exit 0**；移动 21 模块 / 改写 import 34 文件 / 逻辑改动 0 |
+| 3 | 两份 DDL 同库拆分 + R1 门禁 | `feat/core-schema` @`7222bd1`（已推，**不合**） | `core_schema.sql` 7 表 / `product_schema.sql` 50 表 + 3 只读视图；门禁 5 项全绿（见 12.3） |
+| 4 | 核独立进程 `:5300` | `feat/core-app` @`78b0b87`（已推，**不合**） | 四机 4/4 PASS（见 12.2） |
+
+`main` 金标准 `0dbf55e` 全程未动：三刀均在分支上，回滚 = 弃分支。
+
+### 12.2 刀 4 四机回执（Phase 0 判据 = 4/4）
+
+判据：`health.service=thomas-core` + `health.deploy_track=looma` + commit ∈ {`7222bd1`,`78b0b87`} + `core_blueprints=[auth,ask,compliance]`；`login` 200；`consent` 200；`ask` `intent=rag && tokens_used>0`。
+
+| 机 | 拓扑 | commit | login | ask.rag | 时间 |
+|---|---|---|---|---|---|
+| Dell | 本机 `:5300` | `7222bd1` | 200（预建号） | **tokens=3530** | 11-07 08:2x |
+| Mac | 本机 `:5300` | `78b0b87` | 200，`created=True` | **tokens=7061** | 08:59 +0800 |
+| szpeter-Win | 本机 `:5300` | `78b0b87` | 200，`created=True` | **tokens=11021** | 09:04 Asia/Shanghai |
+| Surface | 跨机 → Dell `192.168.3.44:5300` | `7222bd1` | 200（uid `c0bbea72…`） | **tokens=2832** | 09:07 Asia/Shanghai |
+
+同时验证：`:5200` 宿主与 `:5300` 核**并存**（Dell 侧 `service=looma-backend` 与 `service=thomas-core` 同机双进程、同 Config 同 DB）。明细表与逐机实据见 `thomas-core-acceptance-card-2026-11-07.md` §八/§九（PR #76，main `8e536d3`）。
+
+### 12.3 刀 3 门禁五项（`scripts/validate_schema_gate.py`）
+
+① core schema 空库独立建库成功；② core + product 同库依次建库（57 表 + 3 视图）；③ **FK 方向**：product 侧外键只许指向 `users.id`，违规 0 条；④ `PRAGMA foreign_key_check` 零违规；⑤ 与运行期实库 `sqlite_master` 同扫描，无漂移。
+
+### 12.4 本节新增的坑（接 §6 编号 24–27）
+
+| # | 坑 | 处置 |
+|---|---|---|
+| 24 | **冻结锚脚本自身引用旧路径**（verify L116 `src.api.auth.jwt_handler`、smoke L44 `src.identity.ledger_subject`），直接搬家会改锚 sha | 追加 4 个薄 re-export shim 保旧路径；锚脚本零改动，smoke sha 复核不变。shim 删除时点 = 锚 v2 发布 |
+| 25 | `health.git_commit` 来自 `git rev-parse`，分支上跑锚会显示分支 tip 而非金标准 | verify 传 `--pin <分支 tip>`，如实入账，不伪造成 `0dbf55e` |
+| 26 | 环境预置 `FLASK_PORT=5200`，起 `run_core.py` 会顶掉宿主端口 | 显式 `FLASK_PORT=5300` 启动 |
+| 27 | **PS 5.1 把非 ASCII Body 压成 `?`**（Content-Type 无 charset）→ `intent=unknown` + PlanetX 人格兜底，形似服务端故障 | 固定 `[Text.Encoding]::UTF8.GetBytes()` 字节 Body + `charset=utf-8`；三说（热修/连不上/文本敏感）均被实测排除，详见验收卡 §九 |
+
+另：本机核的 `data/looma.db` 是新建空库 → 本机 `register` **授权建号**（回执写 `created=True`，不算失败）；仅**跨机**打 Dell 时 401 才是 STOP。
+
+### 12.5 能证 / 不能证（防误读）
+
+| 已证（有原始回执） | 未证（不得表述为已验证） |
+|---|---|
+| 核可作独立进程运行（`:5300` 只装 3 核蓝图），同 Config 同 DB 下 auth/ask/compliance 可用 | 薄客户端拆分后的**跨进程调用**（core 被 product 通过 HTTP 调用）尚未实现 |
+| 21 文件/2,987 行是真核，R1 键位分包后 `ledger.id == principal_sub` 仍成立 | `core_schema`/`product_schema` **尚未接入运行期 init**（现仍由 `manager.py` 全量建表），两 schema 只是可独立建库的 DDL 产物 |
+| 物理分包不改行为（锚 10/10 + 8/8） | product→core 只读视图的**运行期强制**（无 DB 账号隔离，仅命名与门禁约束） |
+| FK 方向合规（product → users.id） | NFR（并发/延迟/容量）、成本、跨 provider 同 principal |
+
+### 12.6 Phase 1 入口清单（薄客户端）——待裁决事项
+
+1. **接 schema**：把 `core_schema.sql` / `product_schema.sql` 接进启动流程（core 进程只建 core schema，宿主只建 product schema），并加「启动期 schema 版本校验」防漂移；
+2. **改调用方式**：product 侧对 `ask`/`compliance`/`auth` 的调用从进程内 import 改为 `:5300` HTTP（保留 in-process 开关以便回退）；
+3. **R1 键位表落地**：`X-User-Id` 等键位在 core 侧强制校验（跨 provider 场景才真正被测）；
+4. **NFR 基线**：core 单进程 p50/p95 延迟、并发上限、`ask` 端到端 token 成本，形成可复测基线；
+5. **独立发版触发条件**：core 需要独立 CI / 独立容器镜像时，才 `git filter-repo` split 出 `thomas-core` 私有仓（RFC §8 已写，本轮不建仓）。
