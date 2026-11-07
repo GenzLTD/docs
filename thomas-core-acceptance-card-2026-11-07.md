@@ -73,7 +73,8 @@ echo "verdict: $(if [ -n "$fail" ]; then echo "FAIL:${fail#,}"; else echo PASS; 
 | 症状 | 判读 |
 |---|---|
 | 连接超时 / Host is down | 不同网段，非 Dell 故障 → 见 §七，勿反复重试 |
-| login 401 | 账号不存在（打到了别的库）→ 回报，勿 register |
+| login 401（**跨机打 Dell**） | 账号不存在 = 打到了别的库 → 回报，勿 register |
+| login 401（**本机核 :5300**） | 本机 `data/looma.db` 是新建空库 → **已授权 register 本机建号**，回执写 `created=True`，不算失败 |
 | ask `intent=unknown` 且答案是 PlanetX 人格话术 | **客户端编码问题**：Body 没走 UTF-8 字节 → 用 §二/§三 的写法 |
 | ask `tokens=null` 但 answer 正常 | 命中答案缓存 → query 加 nonce |
 | ask tokens=0 / 报 key 错 | Dell DeepSeek key 问题 → 回报 |
@@ -82,15 +83,80 @@ echo "verdict: $(if [ -n "$fail" ]; then echo "FAIL:${fail#,}"; else echo PASS; 
 
 1 行 `verdict:` + 4 行注释（machine / 时间戳 / 原始数值 / 通路），不写"正常"。
 
-## 七、跨网机器（Mac / szpeter-Win）处置
+## 七、跨网机器（Mac / szpeter-Win）——降级拓扑（Jason 2026-11-07 08:55 定）
 
-`26.26.26.1` 已排除（LetsTAP 出站网卡）。三选一，待 Jason 裁决：
+`26.26.26.1` 已排除（LetsTAP 出站网卡）。Mac/szpeter 不在 Dell 局域网，改走**本机核验收**：各机 check out `feat/core-app` 后本机起 core `:5300`，打本机三打——证明「核可独立进程运行」；跨机调用能力由 Surface→Dell 已证。
 
-1. **降级拓扑（推荐，零安装）**：Mac/szpeter 本机起 core（`FLASK_PORT=5300 python run_core.py`）打本机三打，作为「核可独立进程」第二证据；跨机调用由 Surface→Dell 已证。
-2. **组网**：四机装 ZeroTier/Tailscale，一次性打通，之后所有采证走同一网段。
-3. **临时隧道**：frp/cloudflared 暴露 5300（验收口，不绑域名），需明确同意。
+**Phase 0 判据（降级后）= 4/4**：Dell 本机（已 PASS）+ Surface 跨机 + Mac 本机 + szpeter 本机。
+
+### Mac（终端 A 起核，终端 B 跑 §三 块，`B="http://127.0.0.1:5300"`）
+
+```bash
+cd ~/thomas-sim/looma-main 2>/dev/null || { git clone https://github.com/GenzLTD/looma-zervi.git ~/thomas-sim/looma-main && cd ~/thomas-sim/looma-main; }
+git fetch origin feat/core-app -q && git checkout -q FETCH_HEAD && git log --oneline -1   # 期望 78b0b87
+cd backend
+[ -d .venv ] || { python3 -m venv .venv && ./.venv/bin/pip install -q -r requirements.txt; }
+export DEEPSEEK_API_KEY="<你的 key>"   # 若 backend/.env 已有可跳过
+FLASK_PORT=5300 ./.venv/bin/python run_core.py
+```
+
+### szpeter-Win（终端 A 起核，终端 B 跑 §二 块，`$B = "http://127.0.0.1:5300"`）
+
+```powershell
+$R = "$HOME\thomas-sim\looma-main"    # 换成你已有的 sim 目录
+if (-not (Test-Path $R)) { git clone https://github.com/GenzLTD/looma-zervi.git $R }
+Set-Location $R
+git fetch origin feat/core-app; git checkout FETCH_HEAD; git log --oneline -1   # 期望 78b0b87
+Set-Location backend
+if (-not (Test-Path .venv)) { python -m venv .venv; .\.venv\Scripts\python.exe -m pip install -q -r requirements.txt }
+$env:FLASK_PORT = "5300"; $env:DEEPSEEK_API_KEY = "<你的 key>"
+.\.venv\Scripts\python.exe run_core.py
+```
+
+**本机验收判据**：§二/§三 块 `$B` 改为本机后 `verdict: PASS`（health 的 commit 期望 `78b0b87`），且 core 未占用 `:5200`（宿主未起也不影响）。
 
 ## 变更记录
 
 - 2026-11-07 08:32 首版：地址含 `26.26.26.1` 备选。
 - 2026-11-07 08:50 修订：① `26.26.26.1` 判为 LetsTAP 出站网卡不可达，移除；② PowerShell 改 UTF-8 字节 Body（修复 Surface `intent=unknown` 假失败，Dell 侧已复现定性：mangled→unknown/PlanetX 兜底，UTF-8→rag）；③ query 加 nonce（避免缓存导致 tokens=null）；④ 新增 §七 跨网处置。
+
+## 八、回执汇总（Phase 0 判据 4/4）
+
+| 机 | 拓扑 | core commit | verdict | 实据 | 时间 |
+|---|---|---|---|---|---|
+| Dell | 本机 `:5300` | `7222bd1`（core 进程 tip） | **PASS** | register 201 / login 200 / consent 200 / ask.rag tokens=3530 / `:5200` 共存 PASS | 11-07 08:2x |
+| Mac | 本机 `:5300` | `78b0b87` | **PASS** | health+health.bp+login(`created=True`, uid `882f91bf…`)+consent+ask.rag **tokens=7061** | 11-07 08:59 +0800 |
+| szpeter-Win | 本机 `:5300` | `78b0b87` | **PASS** | health+health.bp+login(`created=True`)+consent+ask.rag **tokens=11021**（首轮 `FAIL:login` = 本机空库无号，授权 register 后通过） | 11-07 09:04 Asia/Shanghai |
+| Surface | 跨机 → Dell `192.168.3.44:5300` | `7222bd1` | **PASS** | health+health.bp+login(uid `c0bbea72…`)+consent+ask.rag **tokens=2832**（首轮 `FAIL:ask.rag` = PS 5.1 Body 无 charset 把中文压成 `?` → `intent=unknown`/PlanetX 兜底） | 11-07 09:07 Asia/Shanghai |
+
+判定口径：本机核 `created=True` 属**正常**（各机 DB 独立），不计失败；`ask.rag` 以 `intent=rag 且 tokens_used>0` 为唯一判据。
+
+## 变更记录（续）
+
+- 2026-11-07 08:58 补：§五 STOP 拆两档——跨机 401 仍 STOP；**本机核 401 改判「授权 register 建号」**（szpeter 首轮 `FAIL:login` 即此因，非故障）；§八 新增回执汇总表。
+- 2026-11-07 09:05 补：szpeter-Win 本机 **PASS**（`created=True`、tokens=11021、commit `78b0b87`）→ 进度 3/4；仅剩 Surface 跨机待重跑（编码修正版 PS 块）。
+
+## 九、结论：Phase 0 打钩（4/4 PASS）
+
+四机回执齐 PASS，判据（health `service=thomas-core` + `deploy_track=looma` + commit ∈ {`7222bd1`,`78b0b87`}；login 200；consent 200；ask `intent=rag && tokens>0`）逐机满足。**「核可作为独立进程运行，且同 Config 同 DB 下三核能力可用」已验证。**
+
+### 首轮 `FAIL:ask.rag` 根因订正（按证据，不按叙述）
+
+Surface 侧提出两种解释，均与实测不符，按证据归档：
+
+| 说法 | 证据 | 判定 |
+|---|---|---|
+| 「Dell 在半小时内热修过」 | `ask_routes.py`/`app.py` mtime **07:33:42**、`thomas_core/app.py` 07:42:05、末次 commit 07:44:28，工作区 clean；运行进程 commit 全程 `7222bd1` | 排除 |
+| 「首轮 `$B` 指向 `127.0.0.1:5300` 导致连不上」 | 首轮回执本身为 `health PASS commit=7222bd1` + `login PASS user_id=c0bbea72…` + `ask.rag tokens=1655 answer_len=128`；`tokens=1655` 证明请求已到服务端 | 与本轮回执矛盾（该解释只可能对应另一次未上报的尝试） |
+| 「intent 分类器对查询文本敏感」 | Dell `probe_intent_encoding.py` 实测：同一 query（不带 nonce）以 UTF-8 发送 → `intent=rag`；压成 `?` → `intent=unknown`/`mode=chat`/PlanetX 话术 | 非文本敏感，是**客户端编码** |
+
+结论：**根因是 PowerShell 5.1 在 Content-Type 无 charset 时把非 ASCII 压成 `?`**，修复即固定用 `[Text.Encoding]::UTF8.GetBytes()` 字节 Body + `charset=utf-8`。分类器无需改动。
+
+### 协议分档（勿混用）
+
+- **跨机打 Dell**：login 401 = 账号不在该库 → **STOP，勿 register**（Surface 本轮已按此合规执行）；
+- **本机核 :5300**：`data/looma.db` 为新建空库 → **授权 register 本机建号**，回执写 `created=True`（Mac / szpeter 均走此路通过）。
+
+## 十、变更记录（续）
+
+- 2026-11-07 09:08 补：Surface 跨机 **PASS**（tokens=2832，uid `c0bbea72…`）→ **4/4 全绿，Phase 0 打钩**；新增 §九 结论 + 首轮 `FAIL:ask.rag` 根因订正（热修说/连不上说/文本敏感说均被实测排除，编码说成立）。
