@@ -127,7 +127,7 @@ $env:FLASK_PORT = "5300"; $env:DEEPSEEK_API_KEY = "<你的 key>"
 | Dell | 本机 `:5300` | `7222bd1`（core 进程 tip） | **PASS** | register 201 / login 200 / consent 200 / ask.rag tokens=3530 / `:5200` 共存 PASS | 11-07 08:2x |
 | Mac | 本机 `:5300` | `78b0b87` | **PASS** | health+health.bp+login(`created=True`, uid `882f91bf…`)+consent+ask.rag **tokens=7061** | 11-07 08:59 +0800 |
 | szpeter-Win | 本机 `:5300` | `78b0b87` | **PASS** | health+health.bp+login(`created=True`)+consent+ask.rag **tokens=11021**（首轮 `FAIL:login` = 本机空库无号，授权 register 后通过） | 11-07 09:04 Asia/Shanghai |
-| Surface | 跨机 → Dell `192.168.3.44:5300` | `7222bd1` | **待重跑** | 首轮 `FAIL:ask.rag`（PS 5.1 Body 无 charset → 中文压成 `?` → `intent=unknown`/PlanetX 兜底）；health/login/consent 已 PASS | 11-07 08:4x |
+| Surface | 跨机 → Dell `192.168.3.44:5300` | `7222bd1` | **PASS** | health+health.bp+login(uid `c0bbea72…`)+consent+ask.rag **tokens=2832**（首轮 `FAIL:ask.rag` = PS 5.1 Body 无 charset 把中文压成 `?` → `intent=unknown`/PlanetX 兜底） | 11-07 09:07 Asia/Shanghai |
 
 判定口径：本机核 `created=True` 属**正常**（各机 DB 独立），不计失败；`ask.rag` 以 `intent=rag 且 tokens_used>0` 为唯一判据。
 
@@ -135,3 +135,28 @@ $env:FLASK_PORT = "5300"; $env:DEEPSEEK_API_KEY = "<你的 key>"
 
 - 2026-11-07 08:58 补：§五 STOP 拆两档——跨机 401 仍 STOP；**本机核 401 改判「授权 register 建号」**（szpeter 首轮 `FAIL:login` 即此因，非故障）；§八 新增回执汇总表。
 - 2026-11-07 09:05 补：szpeter-Win 本机 **PASS**（`created=True`、tokens=11021、commit `78b0b87`）→ 进度 3/4；仅剩 Surface 跨机待重跑（编码修正版 PS 块）。
+
+## 九、结论：Phase 0 打钩（4/4 PASS）
+
+四机回执齐 PASS，判据（health `service=thomas-core` + `deploy_track=looma` + commit ∈ {`7222bd1`,`78b0b87`}；login 200；consent 200；ask `intent=rag && tokens>0`）逐机满足。**「核可作为独立进程运行，且同 Config 同 DB 下三核能力可用」已验证。**
+
+### 首轮 `FAIL:ask.rag` 根因订正（按证据，不按叙述）
+
+Surface 侧提出两种解释，均与实测不符，按证据归档：
+
+| 说法 | 证据 | 判定 |
+|---|---|---|
+| 「Dell 在半小时内热修过」 | `ask_routes.py`/`app.py` mtime **07:33:42**、`thomas_core/app.py` 07:42:05、末次 commit 07:44:28，工作区 clean；运行进程 commit 全程 `7222bd1` | 排除 |
+| 「首轮 `$B` 指向 `127.0.0.1:5300` 导致连不上」 | 首轮回执本身为 `health PASS commit=7222bd1` + `login PASS user_id=c0bbea72…` + `ask.rag tokens=1655 answer_len=128`；`tokens=1655` 证明请求已到服务端 | 与本轮回执矛盾（该解释只可能对应另一次未上报的尝试） |
+| 「intent 分类器对查询文本敏感」 | Dell `probe_intent_encoding.py` 实测：同一 query（不带 nonce）以 UTF-8 发送 → `intent=rag`；压成 `?` → `intent=unknown`/`mode=chat`/PlanetX 话术 | 非文本敏感，是**客户端编码** |
+
+结论：**根因是 PowerShell 5.1 在 Content-Type 无 charset 时把非 ASCII 压成 `?`**，修复即固定用 `[Text.Encoding]::UTF8.GetBytes()` 字节 Body + `charset=utf-8`。分类器无需改动。
+
+### 协议分档（勿混用）
+
+- **跨机打 Dell**：login 401 = 账号不在该库 → **STOP，勿 register**（Surface 本轮已按此合规执行）；
+- **本机核 :5300**：`data/looma.db` 为新建空库 → **授权 register 本机建号**，回执写 `created=True`（Mac / szpeter 均走此路通过）。
+
+## 十、变更记录（续）
+
+- 2026-11-07 09:08 补：Surface 跨机 **PASS**（tokens=2832，uid `c0bbea72…`）→ **4/4 全绿，Phase 0 打钩**；新增 §九 结论 + 首轮 `FAIL:ask.rag` 根因订正（热修说/连不上说/文本敏感说均被实测排除，编码说成立）。
