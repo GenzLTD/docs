@@ -13,6 +13,7 @@
 | 四·抽核刀 4 | 核能否**独立进程**运行（`:5300`），三核能力是否可用 | **四机全 PASS（4/4）**，Phase 0 打钩 | `verdict: PASS` + `tokens>0`，见 §12 |
 | 五·Phase 1 接线 | 宿主能否**跨进程**调核、两份 schema 是否分权进启动、键位是否双模同判 | **本机 PASS 且已合入 main**：锚 10/10 ×3 模式 + 键位 4/4 ×2 模式；后端全量 391 passed；PR #50 按堆叠合（`main` `d8d5365`），合后 main 复跑同判 | 单机单库实据，四机未复跑，见 §13 |
 | 六·NFR 基线 | 延迟 / 并发上限 / ask token 成本是否成了**可复测基线** | **本机基线成型**：health p50 5–13 ms、profile 15–36 ms、consent 31–52 ms；只读 c=32 700–850 QPS、写 ≈100 QPS；ask ≈2.5k tokens / ≈2.5–3.5 s（10/10） | 单机 dev server + 单客户端进程，**非生产容量**，见 §14 |
+| 七·核自足化与独立发版 dry-run | 核能否**脱离宿主代码**独立跑；`filter-repo` 能否保历史切出干净子树 | **本机 dry-run 全绿**：9 条宿主依赖边清零（刀 5，PR #53 门禁锚 10/10 + 锚 C 8/8 + 键位 4/4×2 + 402 passed + CI 5/5）；切出 26 提交 / 40 文件，历史越界 0、敏感串 0，独立仓自检 **9/9** | 纯本机，**远端私有仓未创建、未 push**，见 §15 |
 
 **一句话**：仓对齐了、能跑起来了、身份是同一套了、核也切出来独立跑了、宿主已跨进程调核 —— 但「跨 provider（邮箱 / 微信 / 华为）是否合并到同一 principal」仍未覆盖，见 §4.5；核与宿主仍是**同机同库同 Config**，见 §13.5；NFR 基线已成型（§14）但只是**开发态观测值**，不是生产容量。
 
@@ -39,6 +40,8 @@
 | 11-07 10:0x–10:2x | looma PR #50 首轮 CI 红（189 failed / 68 errors）→ 空库冷启动修复 + 静态守卫改模块定位；CI 全绿 | `ad6c52c`；坑 30–31（§13.4），PR #79 |
 | 11-07 11:2x–11:3x | #50 按堆叠合入 main（不拆刀）；合后 main 复跑锚 10/10 + 键位 4/4 ×2；抓到 schema 版本 CRLF 误报 → LF 归一修复 | `main` `d8d5365`；`db0901b`；坑 32（§13.4） |
 | 11-07 11:3x–12:0x | NFR 基线采集：三进程×三端点×六并发档 + ask 10 轮；抓到写路径并发首轮 READONLY，用七种 PRAGMA 配置对照排除写法问题 | `feat/nfr-baseline` @`cf21622`（测量 + 诊断脚本，PR #52）；本文 §14 |
+| 11-07 14:2x–15:1x | 刀 5 核自足化：6 commit 递进 5a→5f 断 9 条宿主依赖边，门禁全绿 | `feat/core-selfcontained` @`6e3d329`；looma PR #53（CI 5/5） |
+| 11-07 15:2x | ⑤ 独立发版 split **本地 dry-run**：全量克隆 → filter-repo 切出 26 提交 / 40 文件 → 历史纯净度 + 敏感串扫描 → 骨架 → 独立仓自检 9/9 | `tmp-archv3/publish-thomas-core.sh`（默认 dry-run）；本文 §15；**远端仓未创建** |
 
 ## 2. 第一层：四机对拍（验仓）
 
@@ -328,7 +331,7 @@ v4 已吸收且**应予肯定**的：闭环改回已通信号环（不拿信号�
 4. **NFR 基线**：core 单进程 p50/p95 延迟、并发上限、`ask` 端到端 token 成本，形成可复测基线；
 5. **独立发版触发条件**：core 需要独立 CI / 独立容器镜像时，才 `git filter-repo` split 出 `thomas-core` 私有仓（RFC §8 已写，本轮不建仓）。
 
-> 第 1/2/3 项已于 §13 收口；第 4 项已于 §14 收口（基线成型）；第 5 项（独立发版）仍后置。
+> 第 1/2/3 项已于 §13 收口；第 4 项已于 §14 收口（基线成型）；第 5 项（独立发版）**本地 dry-run 已完成并留档 §15，远端建仓待裁决**（详见 15.8）。
 
 ---
 
@@ -444,7 +447,7 @@ SUPABASE_URL= SUPABASE_SERVICE_KEY= SUPABASE_ANON_KEY= SUPABASE_JWT_SECRET= \
 
 ### 13.7 收口状态
 
-- §12.6 第 1/2/3 项（schema 进启动、product→core HTTP、键位强制）**收口**；第 4（NFR 基线）已由 **§14** 收口（脚本 `cf21622`）；仅第 5（独立发版时才 split 新仓）**仍后置**。
+- §12.6 第 1/2/3 项（schema 进启动、product→core HTTP、键位强制）**收口**；第 4（NFR 基线）已由 **§14** 收口（脚本 `cf21622`）；第 5（独立发版时才 split 新仓）**本地 dry-run 已完成并留档 §15，远端建仓待裁决**。
 - looma PR [#50](https://github.com/GenzLTD/looma-zervi/pull/50) **已按堆叠合并**（`main` → `d8d5365`），留档分支 `feat/phase1-wire@ad6c52c` 等保留；合后在 main 上复跑：双进程 health `d8d5365`、schema 自测 A/B/C/C2/D/E、锚 B 经宿主 **10/10**（`tokens=3558 3.7s`）、键位 4/4 ×2 模式，全部通过。
 - 追加修复 `db0901b`（坑 32 LF 归一）单独走小 PR **#51 已合入 main**；合入后本节实据与版本号口径才完全对齐 Windows/CI 两端。
 - 主线 `main`(looma) `0dbf55e`、`main`(docs) 本轮不动；回滚 = 弃分支 / 删变量（13.3）。
@@ -602,6 +605,133 @@ c.execute(\"UPDATE quota_records SET used=0 WHERE resource='ask' AND date=date('
 
 ### 14.8 收口状态
 
-- §12.6 第 4 项（NFR 基线）**已收口**：延迟 / 并发 / token 成本三项都有可复跑的四档判据；第 5 项（独立发版 split 新仓）**仍后置**。
+- §12.6 第 4 项（NFR 基线）**已收口**：延迟 / 并发 / token 成本三项都有可复跑的四档判据；第 5 项（独立发版 split 新仓）**本地 dry-run 已完成并留档 §15，远端建仓待裁决**。
 - 采集与诊断脚本随代码进 looma（`f3c929d` + `cf21622`，PR #52），业务代码零改动；基线数字的适用边界写在 14.1 / 14.6，**不得当生产容量用**。
 - 14.5 的两条待裁决（写路径重试、审计 fail-closed）**未改代码**，等裁决后再动 —— 在此之前，写端点在高并发下的错误率应按 0.3%–3.7% 计。
+
+---
+
+## 15. 独立发版 split：本地 dry-run（§12.6 第 5 项，2026-11-07 15:2x）
+
+> **状态：本机 dry-run 全绿；远端 `GenzLTD/thomas-core` 尚未创建、未 push。**
+> 本节只登记本地可复现实据与待裁决项，**不写「已收口」**。RFC §8 的建仓触发条件
+> （独立发版 / 独立 CI / 独立容器镜像）由用户裁决启动，本节不做代替。
+
+### 15.1 前置：刀 5 核自足化（PR #53）
+
+⑤ 原排在 #52/#81 合入之后，但开工测量发现**直接 filter-repo 切出来的仓 import 就挂**：
+`import src.thomas_core.app` → `ModuleNotFoundError: src.config`（首个断点）。
+
+| 项 | 实测 |
+|---|---|
+| 核本体 | 26 文件 / **3,218 行**（切仓时为 4,233 行，含刀 5 新增） |
+| 对外直接边 | **9 条**：`config`(334) `app`(549) `db`+`schema_loader`(179) `db.manager`(4,711) `textnorm`(61) `timeline.events`(717) `match_report_manager`(399) `central_brain`(754) |
+| 朴素闭包 | **83 模块 / 28,700 行** —— 整包拖进产品面，等于没拆 |
+| 切仓前 dry-run | 导出 29 文件后 import → `ModuleNotFoundError: src.config` |
+
+刀 5 六个子项（`feat/core-selfcontained`，PR [#53](https://github.com/GenzLTD/looma-zervi/pull/53)，7 提交含 1 fixup）：
+
+| 子项 | 做法 | 提交 |
+|---|---|---|
+| 5a | `_git_commit`/`_refresh_config` → `thomas_core/runtime.py`，宿主留兼容壳 | `6974d26` |
+| 5b | `thomas_core/config.py::CoreConfig`（只读核段，逐键与宿主同值 + 一致性测试） | `0efc805` |
+| 5c | 抽 `thomas_core/db/core_db.py::CoreDB`（26 方法 / 412 行），`DatabaseManager(CoreDB)` 继承；**产品 4.3k 行 + 全量 DDL 留宿主**（用户裁决禁整包搬） | `6df366e` |
+| 5d | `schema_loader` / `textnorm` 移入核，旧路径留 re-export 壳（`SCOPE_FILES` 同一对象，DDL 双布局解析） | `4d991d9` |
+| 5e/5f | `hooks.py`（埋点 + 报告，缺省惰性宿主实现）+ `brain.py`（意图派发注入），`ask_routes` 改走注入点；加核自足性断言 | `cd9e49c` |
+| fix | `git_commit` 缓存改按 `GIT_COMMIT` 值记忆（原双层 `lru_cache` 让 monkeypatch 失效，`test_dual_track_health_ids` 抓出） | `6e3d329` |
+
+门禁（tip `6e3d329`）：锚 B **PASS 10/10**、锚 C **PASS 8/8**、键位 **4/4 × (:5200,:5300)**、
+`pytest tests` **402 passed**（391 + 11 条新增核测试）、CI **5/5 pass**。
+
+### 15.2 filter-repo 切仓实据
+
+```
+git clone -q https://github.com/GenzLTD/looma-zervi.git thomas-core-publish-...
+git checkout -B split-main origin/feat/core-selfcontained
+# 删掉 60+ 产品分支 / 70 产品 tag，只留一条待切主线
+git filter-repo --force \
+  --path backend/src/thomas_core/ --path backend/src/__init__.py \
+  --path backend/src/db/core_schema.sql --path backend/src/db/product_schema.sql \
+  --path backend/run_core.py --path backend/requirements.txt \
+  --prune-empty auto --prune-degenerate auto
+```
+
+| 指标 | 源仓 | 切出仓 | 骨架后 |
+|---|---|---|---|
+| 提交 | 449 | **26**（刀 2 → 刀 5 全链 + 早期触及核路径的提交） | 27 |
+| 文件 | — | **40**（全部落核白名单） | 45 |
+| 分支 / tag | 60+ / 70 | **1 / 0** | 1 / 0 |
+| `.git` | 16 MB | **269 KB** | 285 KB |
+
+历史纯净度：`git log --all --name-only` 去重共 **40 条路径**，越界 **0**；
+全历史 187 对象 / 58 文本 blob 敏感串扫描（`sk-*` / JWT / 私钥 / Supabase & DeepSeek & JWT_SECRET 字面量）**0 命中**。
+
+### 15.3 独立仓自检（脱离宿主，9/9）
+
+脚本 `scripts/smoke_core.py`，用临时库、清 `SUPABASE_*` / `DEEPSEEK_API_KEY`、显式绕代理：
+
+| # | 判据 | 结果 |
+|---|---|---|
+| 1 | `src.app` 不可导入（证明脱离宿主） | PASS |
+| 2 | `/health` 200 + `service=thomas-core` | PASS |
+| 3–5 | register 201 / login 200 / consent 200 | PASS |
+| 6 | 8 表 + `schema_meta` 有 `core` 行 | PASS `scopes=['core']` |
+| 7 | `/v1/ask` 无 brain 时 **500**（非静默空答案） | PASS |
+| 8–9 | `BrainNotConfigured` 可捕获；hooks 缺省 no-op / None 不炸 | PASS |
+
+`verdict: PASS 9/9`，exit 0。
+
+### 15.4 本节三坑（接 §14 编号 34–36）
+
+| # | 坑 | 处置 |
+|---|---|---|
+| 34 | **本地工作仓是 `shallow` + `blob:none` partial clone**（历史只到 `0dbf55e`，1390 个 blob 缺失）：直接 `git clone --no-local` → `fatal: could not fetch … from promisor remote` / `possible repository corruption`。`git fetch --unshallow` + 摘 promisor + `--refetch` 后仍余 4 个缺失对象 | 建仓源**必须从远端全量 clone**（`--is-shallow-repository=false` + `--missing=print` 为 0 才放行），不能拿本地工作仓切；本地仓已补历史至 400 commits 仅作参阅 |
+| 35 | `filter-repo` 默认重写**全部 refs**：60+ 产品分支名 + 70 产品版本 tag 会全带进新仓（tag 指向的提交与核无关） | 切前只留一条 `split-main` 主线并删掉所有其它 refs/tags；脚本内做二次校验（切后 tags=0） |
+| 36 | 核内 `brain.py` / `hooks.py` 仍有 3 处指向 `src.agents.central_brain` / `src.timeline.events` / `src.reports.match_report_manager` 的**惰性 import**；`src.db.manager` 只出现在注释里 | 全部包在 `try/except` 内（同仓部署零改动）：brain 缺失抛 `BrainNotConfigured` → 退配额 + 500；hooks 缺省 no-op / None。独立仓实测启动与四端点不受影响，**但不等于这些依赖已被删除** |
+
+另需登记（非坑，属安全边界）：`CoreConfig` 带**开发默认** `SECRET_KEY=dev-secret-change-me` 与固定 `JWT_SECRET` 默认值；
+仓内与历史无真密钥，但生产必须经环境变量覆盖，已在 `README.md` 与 `.env.example` 写明。
+
+### 15.5 骨架与行为差异
+
+新仓骨架 5 个文件：`README.md`、`.gitignore`、`.env.example`（键名全空值）、
+`backend/requirements-core.txt`（按真实 import 精简，剔除 stripe / markitdown / gunicorn / fastmcp；
+chromadb / onnxruntime 标为 RAG 可选惰性依赖）、`scripts/smoke_core.py`。
+`backend/requirements.txt`（源仓全量）保留仅作溯源。
+
+行为差异三处（已在刀 5 PR 正文登记）：核 legacy 建表改走 `schema_loader`（不再跑 manager 的 ALTER migration）；
+hooks 吞埋点异常（原外层本就 try/except）；brain 缺失时 500 + 退配额。
+**独立仓必须保持 `THOMAS_SCHEMA_SPLIT=1`** —— 仓内不含 `DatabaseManager.init_schema()` 全量 DDL。
+
+### 15.6 能证 / 不能证
+
+| 能证 | 不能证 |
+|---|---|
+| 核子树可经 `filter-repo` 保历史切出，历史路径 100% 落白名单、无敏感串 | **远端私有仓尚未创建 / 未 push / 未接 gitee-sync-bot** |
+| 切出的 40 文件在**无宿主代码**的本机 venv 里可起 health / 注册 / 登录 / 合规、建 8 表 | 独立 CI、独立容器镜像、Vultr 部署**未做**（RFC §8 触发条件本身尚未落地） |
+| 三个注入点缺省降级不静默、不崩启动 | 跨 provider / 生产容量 / Linux 同构压测**仍未覆盖**；§14 数字依旧只是本机 dev server 口径 |
+| 核内 9 条宿主依赖边清零（`tests/test_core_selfcontained.py` 断言守着） | 切仓后**两仓后续改动不会自动同步**；本仓是物理副本，不是 submodule |
+
+### 15.7 复测命令（Dell）
+
+```bash
+cd /c/Users/dell/WorkBuddy/2026-10-26-22-39-41/tmp-archv3
+bash publish-thomas-core.sh            # 默认 dry-run：7 步全自动，不写远端
+# 7 步 = 前置校验 / 全量克隆 / filter-repo / 历史纯净度+敏感串 / 骨架 / 自检 / 发布
+# 期望：PASS 9/9、0 越界路径、0 敏感串、末尾 "未创建远端仓、未 push"
+```
+
+`publish-thomas-core.sh --execute` 才会 `gh repo create GenzLTD/thomas-core --private` + `git push -u origin main`；
+脚本内置硬门禁：**#53 未 `MERGED` 或 CI 有非 SUCCESS 结论时直接 BLOCK，且基线自动从
+`feat/core-selfcontained` 切到 `origin/main`**，保证新仓历史与主线同源。
+
+### 15.8 收口状态与待裁决
+
+- §12.6 第 5 项：**本地 dry-run 已完成并留档（§15）**，远端建仓**待裁决**；不得写成「已收口」。
+- 待裁决三项：① looma PR **#53** 是否可合（当前 `OPEN`、reviews 为空、CI 5/5、门禁全绿）；
+  ② 是否执行 `--execute` 创建 `GenzLTD/thomas-core` **私有仓**并 push；
+  ③ 建仓后是否接入 gitee-sync-bot 备份链（RFC §8）。
+- 上一轮遗留两项**仍未动代码**：14.5 的写路径重试、审计 fail-closed。
+- 留档分支（`core-extract-dryrun` / `feat/core-schema` / `feat/core-app` / `feat/phase1-wire`
+  / `fix/sqlite-wal-once`）继续保留，不删。
+
