@@ -38,7 +38,7 @@
 | 11-07 09:3x–09:4x | Phase 1 现场复跑：锚 10/10 ×3 模式、键位 4/4 ×2 模式、烟测 8/8 | 本文 §13（PR #78） |
 | 11-07 10:0x–10:2x | looma PR #50 首轮 CI 红（189 failed / 68 errors）→ 空库冷启动修复 + 静态守卫改模块定位；CI 全绿 | `ad6c52c`；坑 30–31（§13.4），PR #79 |
 | 11-07 11:2x–11:3x | #50 按堆叠合入 main（不拆刀）；合后 main 复跑锚 10/10 + 键位 4/4 ×2；抓到 schema 版本 CRLF 误报 → LF 归一修复 | `main` `d8d5365`；`db0901b`；坑 32（§13.4） |
-| 11-07 11:3x–12:0x | NFR 基线采集：三进程×三端点×六并发档 + ask 10 轮；抓到写路径并发首轮 READONLY，用七种 PRAGMA 配置对照排除写法问题 | `feat/nfr-baseline`（测量 + 诊断脚本）；本文 §14 |
+| 11-07 11:3x–12:0x | NFR 基线采集：三进程×三端点×六并发档 + ask 10 轮；抓到写路径并发首轮 READONLY，用七种 PRAGMA 配置对照排除写法问题 | `feat/nfr-baseline` @`cf21622`（测量 + 诊断脚本，PR #52）；本文 §14 |
 
 ## 2. 第一层：四机对拍（验仓）
 
@@ -444,9 +444,9 @@ SUPABASE_URL= SUPABASE_SERVICE_KEY= SUPABASE_ANON_KEY= SUPABASE_JWT_SECRET= \
 
 ### 13.7 收口状态
 
-- §12.6 第 1/2/3 项（schema 进启动、product→core HTTP、键位强制）**收口**；第 4（NFR 基线）/5（独立发版 split 新仓）**仍后置**。
+- §12.6 第 1/2/3 项（schema 进启动、product→core HTTP、键位强制）**收口**；第 4（NFR 基线）已由 **§14** 收口（脚本 `cf21622`）；仅第 5（独立发版时才 split 新仓）**仍后置**。
 - looma PR [#50](https://github.com/GenzLTD/looma-zervi/pull/50) **已按堆叠合并**（`main` → `d8d5365`），留档分支 `feat/phase1-wire@ad6c52c` 等保留；合后在 main 上复跑：双进程 health `d8d5365`、schema 自测 A/B/C/C2/D/E、锚 B 经宿主 **10/10**（`tokens=3558 3.7s`）、键位 4/4 ×2 模式，全部通过。
-- 追加修复 `db0901b`（坑 32 LF 归一）单独走小 PR；合入后本节实据与版本号口径才完全对齐 Windows/CI 两端。
+- 追加修复 `db0901b`（坑 32 LF 归一）单独走小 PR **#51 已合入 main**；合入后本节实据与版本号口径才完全对齐 Windows/CI 两端。
 - 主线 `main`(looma) `0dbf55e`、`main`(docs) 本轮不动；回滚 = 弃分支 / 删变量（13.3）。
 
 ---
@@ -455,7 +455,7 @@ SUPABASE_URL= SUPABASE_SERVICE_KEY= SUPABASE_ANON_KEY= SUPABASE_JWT_SECRET= \
 
 > 本节填 §13.5 未证清单最后一项。判据是**可复测**：同一条命令重跑，量级应落在同一档。
 > 采集脚本随代码走：`backend/scripts/nfr_baseline.py`（测量）、`backend/scripts/probe_sqlite_readonly.py`（写路径异常诊断），
-> 均在 looma PR（`test(nfr)` 两支提交）内，**未改任何业务代码、未改开关默认值**。
+> 钉在 looma **`cf21622`**（`feat/nfr-baseline`，PR #52；两支提交 `f3c929d` 采集 + `cf21622` 诊断），**未改任何业务代码、未改开关默认值**。
 
 ### 14.1 口径（先说清这份数字能代表什么）
 
@@ -603,5 +603,5 @@ c.execute(\"UPDATE quota_records SET used=0 WHERE resource='ask' AND date=date('
 ### 14.8 收口状态
 
 - §12.6 第 4 项（NFR 基线）**已收口**：延迟 / 并发 / token 成本三项都有可复跑的四档判据；第 5 项（独立发版 split 新仓）**仍后置**。
-- 采集与诊断脚本随代码进 looma（`test(nfr)` 两支提交），业务代码零改动；基线数字的适用边界写在 14.1 / 14.6，**不得当生产容量用**。
+- 采集与诊断脚本随代码进 looma（`f3c929d` + `cf21622`，PR #52），业务代码零改动；基线数字的适用边界写在 14.1 / 14.6，**不得当生产容量用**。
 - 14.5 的两条待裁决（写路径重试、审计 fail-closed）**未改代码**，等裁决后再动 —— 在此之前，写端点在高并发下的错误率应按 0.3%–3.7% 计。
