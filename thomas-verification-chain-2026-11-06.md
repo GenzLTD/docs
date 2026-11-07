@@ -11,8 +11,9 @@
 | 二·本地仿真 | 各机**能否本地把 THOMAS v3.4 跑起来** | **四机全 PASS**（10/10），含真 LLM 调用 | `verdict:` 行 + `tokens>0` + `answer_len>0` |
 | 三·同 sub 复扫 | 同一账号从四机登录是否落到**同一个 principal** | **四机全 PASS**，四值全等 `9ee721d3-…f901` | 四机回执逐字段比对 |
 | 四·抽核刀 4 | 核能否**独立进程**运行（`:5300`），三核能力是否可用 | **四机全 PASS（4/4）**，Phase 0 打钩 | `verdict: PASS` + `tokens>0`，见 §12 |
+| 五·Phase 1 接线 | 宿主能否**跨进程**调核、两份 schema 是否分权进启动、键位是否双模同判 | **本机 PASS**：锚 10/10 ×3 模式 + 键位 4/4 ×2 模式 | 单机单库实据，四机未复跑，见 §13 |
 
-**一句话**：仓对齐了、能跑起来了、身份是同一套了、核也切出来独立跑了 —— 但「跨 provider（邮箱 / 微信 / 华为）是否合并到同一 principal」仍未覆盖，见 §4.5；`core/product` 两份 schema 尚未接入运行期 init，见 §12.5。
+**一句话**：仓对齐了、能跑起来了、身份是同一套了、核也切出来独立跑了、宿主已跨进程调核 —— 但「跨 provider（邮箱 / 微信 / 华为）是否合并到同一 principal」仍未覆盖，见 §4.5；核与宿主仍是**同机同库同 Config**，见 §13.5。
 
 ## 1. 时间线
 
@@ -32,6 +33,8 @@
 | 11-07 07:4x | 刀 3：两份 DDL + 门禁 5 项全绿 | 分支 `feat/core-schema` @`7222bd1` |
 | 11-07 07:4x | 刀 4：`create_core_app()` + `run_core.py`，Dell 本机 PASS | 分支 `feat/core-app` @`78b0b87` |
 | 11-07 08:3x–09:0x | 四机验收：Surface 首轮编码假失败、Mac/szpeter 改本机核（降级拓扑）后全 PASS | 验收卡 + PR #75/#76（main `8e536d3`） |
+| 11-07 09:1x | Phase 1 接线：schema 分权进启动 + product→core HTTP + 键位共用守卫 | 分支 `feat/phase1-wire` @`117bfde`（只推不合） |
+| 11-07 09:3x–09:4x | Phase 1 现场复跑：锚 10/10 ×3 模式、键位 4/4 ×2 模式、烟测 8/8 | 本文 §13（PR #78） |
 
 ## 2. 第一层：四机对拍（验仓）
 
@@ -190,6 +193,8 @@ main 轨迹：`de334c0` → `5f81aa8`(#55) → `ec9f483`(#63) → `858d16a`(#64)
 | 本地仿真（接收方视角） | `thomas-v34-sim-runbook.md`；脚本 `scripts/thomas-sim-bootstrap.py`、`thomas-sim-verify.py` |
 | 同 sub 复扫 | `four-machine-same-sub-cmds-2026-11-06.md`；采集器 `scripts/ethos-same-sub.py` |
 | 各机回执 | `results/`（`thomas-sim-*` 与 `thomas-same-sub-*`，含四机汇总） |
+| 抽核刀 4 验收卡 | `thomas-core-acceptance-card-2026-11-07.md`（§八 回执汇总、§九 根因订正） |
+| Phase 1 自测（schema 三分路 / 键位四项） | looma `backend/scripts/verify_schema_split.py`、`verify_user_id_key.py`，命令见 §13.6 |
 
 ## 10. 可行性验证状态（诚实边界，防"已验收"误读）
 
@@ -309,6 +314,8 @@ v4 已吸收且**应予肯定**的：闭环改回已通信号环（不拿信号�
 | 物理分包不改行为（锚 10/10 + 8/8） | product→core 只读视图的**运行期强制**（无 DB 账号隔离，仅命名与门禁约束） |
 | FK 方向合规（product → users.id） | NFR（并发/延迟/容量）、成本、跨 provider 同 principal |
 
+> 本表记录的是 **Phase 0 时点**。其中「product→core 跨进程调用」「两份 schema 接入运行期 init」两项已由 §13 关闭；「只读视图运行期强制」「NFR / 成本 / 跨 provider」仍未证。
+
 ### 12.6 Phase 1 入口清单（薄客户端）——待裁决事项
 
 1. **接 schema**：把 `core_schema.sql` / `product_schema.sql` 接进启动流程（core 进程只建 core schema，宿主只建 product schema），并加「启动期 schema 版本校验」防漂移；
@@ -316,3 +323,112 @@ v4 已吸收且**应予肯定**的：闭环改回已通信号环（不拿信号�
 3. **R1 键位表落地**：`X-User-Id` 等键位在 core 侧强制校验（跨 provider 场景才真正被测）；
 4. **NFR 基线**：core 单进程 p50/p95 延迟、并发上限、`ask` 端到端 token 成本，形成可复测基线；
 5. **独立发版触发条件**：core 需要独立 CI / 独立容器镜像时，才 `git filter-repo` split 出 `thomas-core` 私有仓（RFC §8 已写，本轮不建仓）。
+
+> 第 1/2/3 项已于 §13 收口；第 4/5 项仍后置。
+
+---
+
+## 13. Phase 1 收口：schema 进启动 + product→core HTTP + 键位强制（2026-11-07 09:1x–09:4x）
+
+§12 证的是"核能独立进程跑"；本节证的是"**核被宿主真正调用、schema 分权进了启动流程、键位在两种模式下同一判定**"。对应 §12.6 入口清单第 1/2/3 项。交付在分支 `feat/phase1-wire` @`117bfde`（**只推不合**，主线 `main` 仍 `0dbf55e`）。
+
+### 13.1 交付物
+
+| 文件 | 作用 |
+|---|---|
+| `backend/src/db/schema_loader.py` | scope 感知建库：`core`→`core_schema.sql`（7 表）、`product`→`product_schema.sql`（50 表 + 3 只读视图）；`schema_meta(scope,version,applied_at)` 记 `sha256(文件)[:12]`，漂移默认告警、`THOMAS_SCHEMA_STRICT=1` 抛 `SchemaDriftError` |
+| `backend/src/thomas_core/client.py` | product→core HTTP 客户端：`mode()` / `http_mode()` / `base_url()` / `forward()`；`/v1/ask` 240s、其余 60s |
+| `backend/src/api/routes/core_proxy_routes.py` | 反代蓝图：`/v1/auth/*`、`/v1/ask`、`/v1/compliance/*` 原样转发（方法/query/`Content-Type`/`Authorization`/`X-User-Id`/状态码/响应体），核不可达 → 502 `core_unreachable` |
+| `backend/src/thomas_core/keys.py` | R1 键位共用守卫：核进程与 in-process 宿主**同一份实现** |
+| `backend/src/app.py` | `THOMAS_CORE_MODE=http` 时不注册三核蓝图改挂反代；`split` 时先验 core 再建 product scope；in-process 模式注册键位守卫 |
+| `backend/scripts/verify_schema_split.py` / `verify_user_id_key.py` | 两组可复现自测（本节实据即由它们产出） |
+
+### 13.2 实据（2026-11-07 09:34–09:42 现场复跑，同一台 Dell、同一 `data/looma.db`）
+
+| # | 断言 | 入口 | 实据 |
+|---|---|---|---|
+| 1 | core 单独起库只建 core | `verify_schema_split.py` A | `health=200 service=thomas-core tables=8 views=0`（7 表 + `schema_meta`） |
+| 2 | 宿主后起补 product | 同上 B | `health=200 service=looma-backend tables=58 views=3` |
+| 3 | 宿主先起（库内无 core）fail-fast | 同上 C | `health=500`，异常文案含"请先启动核进程（backend/run_core.py，:5300）…或临时设 `THOMAS_SCHEMA_SPLIT=0`" |
+| 4 | 版本入账 | 同上 D | `core=95428b16229d` / `product=562f087e931e` |
+| 5 | 漂移两档 | 手工把库里版本置为 `deadbeef0000` | 非严格：`drift=True` + WARNING，照常 `applied=True`；`strict=True`：抛 `SchemaDriftError` |
+| 6 | 宿主 http 模式确实转发 | 停核后打宿主 `/v1/ask` | 核在线：403 `consent_required`（体与状态码来自核）；核离线：**502** `{"error":"core_unreachable","core_url":"http://127.0.0.1:5300",…}`，不是 500 |
+| 7 | 锚 B 打宿主（**跨进程全链路**） | `thomas-sim-verify.py --base-url :5200 --pin 117bfde` | **10/10 PASS**，`ask.rag PASS intent=rag tokens=3133 answer_len=232 3.2s` |
+| 8 | 锚 B 直打核 | 同上 `--base-url :5300` | **10/10 PASS**，`tokens=1862 answer_len=270 1.9s` |
+| 9 | 锚 B 回退 in-process | `THOMAS_CORE_MODE=inprocess THOMAS_SCHEMA_SPLIT=0` | **10/10 PASS**，`tokens=2871 answer_len=240 2.9s` |
+| 10 | 烟测 C 回退不变 | `smoke_servbay_money_identity.py` | **PASS 8/8，exit 0** |
+| 11 | 键位四项·http 模式（校验在核） | `verify_user_id_key.py http://127.0.0.1:5200` | 4/4 PASS：match→200 / mismatch→**403 `user_id_mismatch`** / 无 token→401 / 不带键位→200 |
+| 12 | 键位四项·legacy 模式（校验在宿主） | 同脚本、宿主 in-process | 4/4 PASS，逐项状态码与 `error` 值同第 11 行 |
+| 13 | 双进程并存 | 两端口 `/health` | `:5200 service=looma-backend`、`:5300 service=thomas-core`，`git_commit` 均 `117bfde` |
+
+两处口径说明（避免误读）：
+
+- 锚 B 每轮**现场造 token**（`sub = sim-<随机>`），服务端按 `email_hash` 绑同一 user 并回写 `supabase_uid`，所以三次的 `supabase_uid` 分别是 `sim-e99b…` / `sim-49ad…` / `sim-fc2b…`；`ledger.id == principal_sub` 与 `email_hash=13b8b183…` 三轮不变 —— **不是漂移**。
+- `tokens` 每轮不同（3133 / 1862 / 2871）是 LLM 非确定性 + 答案长度差异，只作"真调用"证据，不作成本基线；耗时 3.2s / 1.9s / 2.9s 同为单样本，见 13.5。
+
+### 13.3 开关表（默认值即回滚路径）
+
+| 变量 | 默认 | 取值 | 行为 | 回滚 |
+|---|---|---|---|---|
+| `THOMAS_CORE_MODE` | `inprocess` | `inprocess` \| `http` | `http`：宿主不注册 auth/ask/compliance 三核蓝图，改由 `core_proxy` 转发；键位校验随蓝图落到核 | 设回 `inprocess`（或删变量）= 单进程，行为与刀 4 前一致 |
+| `THOMAS_CORE_URL` | `http://127.0.0.1:5300` | URL | 核地址；`/v1/ask` 超时 240s、其余 60s；不可达 → 502 `core_unreachable` | 指回本机核端口 |
+| `THOMAS_SCHEMA_SPLIT` | `1` | `1` \| `0` | `1`：核只建 core scope、宿主只建 product scope（缺 core 直接 fail-fast）；`0`：走 `DatabaseManager.init_schema()` 全量建表 | 设 `0` = legacy 建表 |
+| `THOMAS_SCHEMA_STRICT` | `0` | `0` \| `1` | `1`：`schema_meta` 记录版本 ≠ 文件版本时抛 `SchemaDriftError` | 设 `0` = 只 WARNING |
+| `FLASK_PORT` | `.env` 写死 `5200` | 5200 \| 5300 | 宿主 5200、核 5300；**起核必须显式传**（承 §12 坑 26） | — |
+
+### 13.4 本节两坑（接 §6 编号 28–29）
+
+| # | 坑 | 处置 |
+|---|---|---|
+| 28 | **键位守卫首版只装在核进程** → 双模安全边界不一致：同一错配请求，`:5300` 判 403、in-process 宿主 `:5200` 判 200（自测当场暴露，不是推演） | 抽出 `thomas_core/keys.py`，`create_core_app()` 与 `create_app()` 共用 `register_user_id_key_guard()`；收口判据 = 对两模式各跑一遍 `verify_user_id_key.py` |
+| 29 | **shell 的 `HTTP_PROXY` 会被 `urllib` 继承**：宿主→`127.0.0.1:5300` 的回环调用也可能走代理，核离线时拿到的响应体是代理的纯文本 502，而非设计的 `core_unreachable` JSON —— 两者状态码都是 502，极易误判"降级已生效" | 复测统一 `NO_PROXY=127.0.0.1,localhost`；两版响应体都留在 13.2 第 6 行，按 `Content-Type` 区分（`text/plain` = 代理，`application/json` = 本服务） |
+
+另：两份 DDL 是从实库 `sqlite_master.sql` 抽的，**导出会丢 `IF NOT EXISTS`**，在已建库上执行必报 `table ... already exists`。`schema_loader.sql_text()` 执行前用正则补回；`schema_meta.version` 仍按**原文件字节**算 sha（补丁不参与版本号，否则"改一行补丁就报漂移"）。
+
+### 13.5 能证 / 不能证（防误读）
+
+| 已证（有原始输出） | 未证（不得表述为已验证） |
+|---|---|
+| 宿主 http 模式**不再自持**核蓝图，`auth/ask/compliance` 全链路走 `:5300`（锚 B 10/10 打通，非 mock） | 核与宿主**分离部署**（异机 / 异库 / 异 Config）：本轮同机同库同 Config |
+| schema 两 scope 分权建表、缺 core fail-fast、版本入账、漂移两档可用 | 存量库**在线迁移**到"core/product 分权"的路径：本轮只验空库新建 + 已建库幂等 |
+| 键位错配/缺 token 在 http 与 in-process 两模式**判定一致** | `X-User-Id` 在**跨机**服务间传递；跨 provider（邮箱 / 微信 / 华为）同 principal |
+| 回退路径未破：`inprocess` + `split=0` 下锚 10/10、烟测 8/8 | NFR（p50/p95、并发上限、token 成本基线）——单样本耗时不构成基线，属 §12.6 第 4 项 |
+
+### 13.6 复测命令（Dell，`backend/` 下，bash）
+
+```bash
+# 0) 前置：分支 feat/phase1-wire @117bfde（或已合入后的等价提交）
+cd <looma>/backend
+
+# 1) 核（split 模式，端口必须显式给）
+FLASK_PORT=5300 THOMAS_SCHEMA_SPLIT=1 ./.venv/Scripts/python.exe run_core.py
+
+# 2) 宿主（http 模式：三核走代理；NO_PROXY 见坑 29）
+NO_PROXY=127.0.0.1,localhost FLASK_PORT=5200 \
+  THOMAS_CORE_MODE=http THOMAS_SCHEMA_SPLIT=1 ./.venv/Scripts/python.exe run.py
+
+# 3) 跨进程锚 B（10/10 才算通）
+NO_PROXY=127.0.0.1,localhost <venv>/python <docs>/scripts/thomas-sim-verify.py \
+  --backend <looma>/backend --base-url http://127.0.0.1:5200 \
+  --pin 117bfde --db <looma>/backend/data/looma.db
+
+# 4) 键位四项：宿主（http 模式）与核各跑一遍，结果须逐项相同
+./.venv/Scripts/python.exe scripts/verify_user_id_key.py http://127.0.0.1:5200
+./.venv/Scripts/python.exe scripts/verify_user_id_key.py http://127.0.0.1:5300
+
+# 5) 回退路径（宿主改回单进程 + legacy 建表）
+NO_PROXY=127.0.0.1,localhost FLASK_PORT=5200 \
+  THOMAS_CORE_MODE=inprocess THOMAS_SCHEMA_SPLIT=0 ./.venv/Scripts/python.exe run.py
+#    再跑步骤 3 的锚 B（应 10/10）与：
+./.venv/Scripts/python.exe scripts/smoke_servbay_money_identity.py   # 期望 PASS 8/8 exit 0
+
+# 6) schema 三分路（离线，不占端口）
+./.venv/Scripts/python.exe scripts/verify_schema_split.py
+#    期望：A tables=8 / B tables=58 views=3 / C health=500 fail-fast / D 两行 schema_meta
+```
+
+### 13.7 收口状态
+
+- §12.6 第 1/2/3 项（schema 进启动、product→core HTTP、键位强制）**收口**；第 4（NFR 基线）/5（独立发版 split 新仓）**仍后置**。
+- 分支 `feat/phase1-wire` @`117bfde` **只推不合**：进 `looma` 的前置是本文（docs PR）先合入，之后另行裁决是否开 PR。
+- 主线 `main`(looma) `0dbf55e`、`main`(docs) 本轮不动；回滚 = 弃分支 / 删变量（13.3）。
