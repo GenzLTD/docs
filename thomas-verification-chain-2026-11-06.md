@@ -763,7 +763,7 @@ bash publish-thomas-core.sh            # 默认 dry-run：7 步全自动，不�
 | looma #53 已合 → `main=7f112dc` | 本地 clone `git log` 首行 `7f112dc Merge pull request #53` | 属实 |
 | docs #82 仍 OPEN 且写「未建仓」 | `gh pr view 82` = `OPEN` @`46bf599`；§0 / §1 / §12.6 / §13.7 / §14.8 / §15 多处「未创建 / 待裁决」 | 属实，本次改稿订正 |
 | 独立仓 29 提交 | `git rev-list --count origin/main` = **29**，tip `b65b9d9` | 属实 |
-| R3 仍是 `>=` | `backend/requirements-core.txt` 12 项**全为 `>=`**；仓内另有 `backend/requirements.txt`（源仓全量）亦为 `>=` | 属实，且需**两份一起钉** |
+| R3 仍是 `>=` | `backend/requirements-core.txt` 12 项**全为 `>=`**；仓内另有 `backend/requirements.txt`（源仓全量 35 行，含 stripe / markitdown 等核不用的包）亦为 `>=` | 属实。**范围收敛**：只钉生产安装用的 `requirements-core.txt`，源仓全量那份标 `SOURCE-ONLY` 排除出安装路径 |
 | 独立仓无 pytest CI | `.github/workflows/` 仅 `mirror-to-gitee.yml`；仓内**无 `tests/`** | 属实，非「加个 yml」即可补 |
 
 ### 16.3 抽核主目标：达成度
@@ -777,19 +777,21 @@ bash publish-thomas-core.sh            # 默认 dry-run：7 步全自动，不�
 | filter-repo 历史 | **过** | 29 提交 / 单 main / 0 tag / 40 文件全落白名单 / 越界 0 / 敏感串 0 |
 | R3 依赖 pin 纪律 | **未过** | 见 16.2；跨轨版本窗（天翼 litellm 1.98 vs SG 1.108）亦仍无钉版口径 |
 | Gitee 镜像 | **未闭环（已裁决放弃）** | Gitee 目标仓 404；16:0x 用户裁决放弃 bot，无需理会；仓内 `mirror-to-gitee.yml` 为 opt-in 残留（job 级开关，最新 run `skipped`） |
-| 独立仓 pytest CI | **未过** | 无 workflow、无 tests 目录 |
+| 独立仓 pytest CI | **加固 / 后置，不阻塞** | 无 workflow、无 `tests/`；门禁与 `pytest tests` 402 passed 已在 looma #53 过，上新机冒烟（health / auth / compliance / consent）不依赖独立仓 CI |
 | 新机部署前置 | **未给** | 密钥 / SG 规则 / 健康检查 URL / 预发域名均缺 |
 
-### 16.4 未闭环三项与上新云前置（按用户 16:2x 优先级）
+### 16.4 未闭环三项与上新云前置（按用户 16:3x 重排：R3 → #82 → 密钥）
 
-1. **文档**：#82 @`46bf599` 已从「远端待裁决」改为「已发布 + 未闭环清单」，新增本节；改稿推到分支后仍需用户点头才合。
-2. **钉版（R3）**：把 `backend/requirements-core.txt` 与 `backend/requirements.txt` 的 `>=` 改 `==`。本机实测版本可作候选基线：flask 3.1.3 / flask-cors 6.0.5 / PyJWT 2.15.1 / bcrypt 5.0.0 / google-auth 2.62.0 / cryptography 50.0.2 / requests 2.34.2 / python-dotenv 1.2.4 / opencc-python-reimplemented 0.1.7 / pytest 9.2.0。**须先在新机 Python 版本上 `pip install -r` 复装 + 跑 smoke 9/9 再定版**，不能拿开发机版本直接当生产钉版。
-3. **生产密钥**：`CoreConfig` 带开发默认 `SECRET_KEY=dev-secret-change-me` 与固定 `JWT_SECRET` 默认值；`.env.example` 两项全空。上新云前必须由环境注入两个独立的强随机值（禁止入仓、禁止复用开发默认），`backend/.env` 权限 600 或走 secrets manager。
+1. **① R3 硬钉（先做）**：`backend/requirements-core.txt` 的 10 项 `>=` → `==`（本机实测基线：flask 3.1.3 / flask-cors 6.0.5 / PyJWT 2.15.1 / bcrypt 5.0.0 / google-auth 2.62.0 / cryptography 50.0.2 / requests 2.34.2 / python-dotenv 1.2.4 / opencc 0.1.7 / pytest 9.2.0）；本机 `pip --dry-run --no-deps` **10/10 通过**。`backend/requirements.txt` 是 filter-repo 带进来的源仓全量快照（核不使用），标 `SOURCE-ONLY` 排除出安装路径、不做钉版。推送前需确认版本基线与 `pytest` 是否移出生产 requirements。
+2. **② 合 docs #82**：改稿已推 `docs/core-split-dryrun`，`MERGEABLE` / `CLEAN`，PR 标题同步；**未合**，等一句「可合」。
+3. **③ 生产 SECRET/JWT**：`CoreConfig` 带开发默认 `SECRET_KEY=dev-secret-change-me` 与固定 `JWT_SECRET` 默认值；`.env.example` 两项全空。上新云前必须由环境注入两个独立的强随机值（禁止入仓、禁止复用开发默认），`backend/.env` 权限 600 或走 secrets manager。
+
+> **独立仓 pytest CI 后置**：门禁（锚 B 10/10、锚 C 8/8、键位 4/4×2）与 `pytest tests` 402 passed 已在 looma #53 过；上新机冒烟只覆盖 health / auth / compliance / consent，不依赖独立仓 CI，CI 属加固、不进关键路径。
 
 **新机参数清单（待用户提供，给齐前不做任何部署）**：新机 IP / SSH 凭据与端口、SG 安全组放行规则、健康检查 URL、预发域名、目标 Python 版本与 venv 路径、监听端口、是否需 product DDL、密钥注入方式、回滚联系人。旧三 IP（14.29.216.219 / 47.115.168.107 / 1.14.202.161）仍在禁跑清单；账号侧 DNS 三条 A 记录与 secrets 尚未收口。
 
 ### 16.5 边界与封存口径
 
-- 独立仓只跑核：`ask` 无 brain 必 **500 + `BrainNotConfigured`**，hooks 缺省 no-op ⇒ 新机部署测试范围**只能 health / auth / compliance / consent**，不测 RAG / ask。
+- 独立仓只跑核：`ask` 无 brain 必 **500 + `BrainNotConfigured`**，hooks 缺省 no-op ⇒ 新机部署测试范围**只能 health / auth / compliance / consent**，不测 RAG / ask；该冒烟**不依赖独立仓 pytest CI**（门禁与 402 用例已在 looma #53 过）。
 - 14.5 两项（写路径有限重试、审计 fail-closed）本轮**仍不改代码**；§14 数字只是本机 dev server 观测值，不得外推生产。
 - 主目标（抽核自足 + 保历史独立发版）**已达成**；文档 / 钉版 / 密钥 / CI 属发布后收口，不构成推翻结论。是否「封存」取决于 #82 是否合入与钉版是否落地。
