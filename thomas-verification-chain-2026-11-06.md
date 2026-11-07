@@ -761,7 +761,7 @@ bash publish-thomas-core.sh            # 默认 dry-run：7 步全自动，不�
 |---|---|---|
 | Demo 已挂 @ `b65b9d9`，smoke 9/9 | **口径订正（16:3x 用户澄清）**：`Demo` 是 `GenzLTD` 组织内 **GitHub Projects** 名称，不是本地仓 / 本地路径；`C://ServBay//www//thomas-core` 属该 Project 条目里的部署记录文本。上一版误按本机目录探测并写「未获实证」，**该结论撤回** | 按用户口径成立；可证的 9/9 仍是发布脚本在远端 clone 上的自检。API 侧因缺 `read:project` 未取到 Projects 清单，属**权限未覆盖**，非声明不实 |
 | looma #53 已合 → `main=7f112dc` | 本地 clone `git log` 首行 `7f112dc Merge pull request #53` | 属实 |
-| docs #82 仍 OPEN 且写「未建仓」 | `gh pr view 82` = `OPEN` @`46bf599`；§0 / §1 / §12.6 / §13.7 / §14.8 / §15 多处「未创建 / 待裁决」 | 属实，本次改稿订正 |
+| docs #82 仍 OPEN 且写「未建仓」 | `gh pr view 82` = `OPEN` @`46bf599`；§0 / §1 / §12.6 / §13.7 / §14.8 / §15 多处「未创建 / 待裁决」 | 属实（16:2x 时点）；16:3x 已改稿并**合入 `main` `a8799a2`** |
 | 独立仓 29 提交 | `git rev-list --count origin/main` = **29**，tip `b65b9d9` | 属实 |
 | R3 仍是 `>=` | `backend/requirements-core.txt` 12 项**全为 `>=`**；仓内另有 `backend/requirements.txt`（源仓全量 35 行，含 stripe / markitdown 等核不用的包）亦为 `>=` | 属实。**范围收敛**：只钉生产安装用的 `requirements-core.txt`，源仓全量那份标 `SOURCE-ONLY` 排除出安装路径 |
 | 独立仓无 pytest CI | `.github/workflows/` 仅 `mirror-to-gitee.yml`；仓内**无 `tests/`** | 属实，非「加个 yml」即可补 |
@@ -783,7 +783,7 @@ bash publish-thomas-core.sh            # 默认 dry-run：7 步全自动，不�
 ### 16.4 未闭环三项与上新云前置（按用户 16:3x 重排：R3 → #82 → 密钥）
 
 1. **① R3 硬钉（先做）**：`backend/requirements-core.txt` 的 10 项 `>=` → `==`（本机实测基线：flask 3.1.3 / flask-cors 6.0.5 / PyJWT 2.15.1 / bcrypt 5.0.0 / google-auth 2.62.0 / cryptography 50.0.2 / requests 2.34.2 / python-dotenv 1.2.4 / opencc 0.1.7 / pytest 9.2.0）；本机 `pip --dry-run --no-deps` **10/10 通过**。`backend/requirements.txt` 是 filter-repo 带进来的源仓全量快照（核不使用），标 `SOURCE-ONLY` 排除出安装路径、不做钉版。推送前需确认版本基线与 `pytest` 是否移出生产 requirements。
-2. **② 合 docs #82**：改稿已推 `docs/core-split-dryrun`，`MERGEABLE` / `CLEAN`，PR 标题同步；**未合**，等一句「可合」。
+2. **② 合 docs #82（已完成）**：#82 于 16:3x `--merge` 合入 docs `main` **`a8799a2`**（分支 `docs/core-split-dryrun` 保留），§16 随 PR 进主线；改稿含发布实据、Demo 口径订正与优先级重排。
 3. **③ 生产 SECRET/JWT**：`CoreConfig` 带开发默认 `SECRET_KEY=dev-secret-change-me` 与固定 `JWT_SECRET` 默认值；`.env.example` 两项全空。上新云前必须由环境注入两个独立的强随机值（禁止入仓、禁止复用开发默认），`backend/.env` 权限 600 或走 secrets manager。
 
 > **独立仓 pytest CI 后置**：门禁（锚 B 10/10、锚 C 8/8、键位 4/4×2）与 `pytest tests` 402 passed 已在 looma #53 过；上新机冒烟只覆盖 health / auth / compliance / consent，不依赖独立仓 CI，CI 属加固、不进关键路径。
@@ -794,4 +794,4 @@ bash publish-thomas-core.sh            # 默认 dry-run：7 步全自动，不�
 
 - 独立仓只跑核：`ask` 无 brain 必 **500 + `BrainNotConfigured`**，hooks 缺省 no-op ⇒ 新机部署测试范围**只能 health / auth / compliance / consent**，不测 RAG / ask；该冒烟**不依赖独立仓 pytest CI**（门禁与 402 用例已在 looma #53 过）。
 - 14.5 两项（写路径有限重试、审计 fail-closed）本轮**仍不改代码**；§14 数字只是本机 dev server 观测值，不得外推生产。
-- 主目标（抽核自足 + 保历史独立发版）**已达成**；文档 / 钉版 / 密钥 / CI 属发布后收口，不构成推翻结论。是否「封存」取决于 #82 是否合入与钉版是否落地。
+- 主目标（抽核自足 + 保历史独立发版）**已达成**；文档（#82 已合 `a8799a2`）/ 钉版 / 密钥 / CI 属发布后收口，不构成推翻结论。是否「封存」取决于 **R3 钉版与生产密钥**是否落地；独立仓 pytest CI 为加固项、后置，不计入判据。
