@@ -82,13 +82,37 @@ echo "verdict: $(if [ -n "$fail" ]; then echo "FAIL:${fail#,}"; else echo PASS; 
 
 1 行 `verdict:` + 4 行注释（machine / 时间戳 / 原始数值 / 通路），不写"正常"。
 
-## 七、跨网机器（Mac / szpeter-Win）处置
+## 七、跨网机器（Mac / szpeter-Win）——降级拓扑（Jason 2026-11-07 08:55 定）
 
-`26.26.26.1` 已排除（LetsTAP 出站网卡）。三选一，待 Jason 裁决：
+`26.26.26.1` 已排除（LetsTAP 出站网卡）。Mac/szpeter 不在 Dell 局域网，改走**本机核验收**：各机 check out `feat/core-app` 后本机起 core `:5300`，打本机三打——证明「核可独立进程运行」；跨机调用能力由 Surface→Dell 已证。
 
-1. **降级拓扑（推荐，零安装）**：Mac/szpeter 本机起 core（`FLASK_PORT=5300 python run_core.py`）打本机三打，作为「核可独立进程」第二证据；跨机调用由 Surface→Dell 已证。
-2. **组网**：四机装 ZeroTier/Tailscale，一次性打通，之后所有采证走同一网段。
-3. **临时隧道**：frp/cloudflared 暴露 5300（验收口，不绑域名），需明确同意。
+**Phase 0 判据（降级后）= 4/4**：Dell 本机（已 PASS）+ Surface 跨机 + Mac 本机 + szpeter 本机。
+
+### Mac（终端 A 起核，终端 B 跑 §三 块，`B="http://127.0.0.1:5300"`）
+
+```bash
+cd ~/thomas-sim/looma-main 2>/dev/null || { git clone https://github.com/GenzLTD/looma-zervi.git ~/thomas-sim/looma-main && cd ~/thomas-sim/looma-main; }
+git fetch origin feat/core-app -q && git checkout -q FETCH_HEAD && git log --oneline -1   # 期望 78b0b87
+cd backend
+[ -d .venv ] || { python3 -m venv .venv && ./.venv/bin/pip install -q -r requirements.txt; }
+export DEEPSEEK_API_KEY="<你的 key>"   # 若 backend/.env 已有可跳过
+FLASK_PORT=5300 ./.venv/bin/python run_core.py
+```
+
+### szpeter-Win（终端 A 起核，终端 B 跑 §二 块，`$B = "http://127.0.0.1:5300"`）
+
+```powershell
+$R = "$HOME\thomas-sim\looma-main"    # 换成你已有的 sim 目录
+if (-not (Test-Path $R)) { git clone https://github.com/GenzLTD/looma-zervi.git $R }
+Set-Location $R
+git fetch origin feat/core-app; git checkout FETCH_HEAD; git log --oneline -1   # 期望 78b0b87
+Set-Location backend
+if (-not (Test-Path .venv)) { python -m venv .venv; .\.venv\Scripts\python.exe -m pip install -q -r requirements.txt }
+$env:FLASK_PORT = "5300"; $env:DEEPSEEK_API_KEY = "<你的 key>"
+.\.venv\Scripts\python.exe run_core.py
+```
+
+**本机验收判据**：§二/§三 块 `$B` 改为本机后 `verdict: PASS`（health 的 commit 期望 `78b0b87`），且 core 未占用 `:5200`（宿主未起也不影响）。
 
 ## 变更记录
 
