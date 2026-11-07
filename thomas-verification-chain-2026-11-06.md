@@ -12,8 +12,9 @@
 | 三·同 sub 复扫 | 同一账号从四机登录是否落到**同一个 principal** | **四机全 PASS**，四值全等 `9ee721d3-…f901` | 四机回执逐字段比对 |
 | 四·抽核刀 4 | 核能否**独立进程**运行（`:5300`），三核能力是否可用 | **四机全 PASS（4/4）**，Phase 0 打钩 | `verdict: PASS` + `tokens>0`，见 §12 |
 | 五·Phase 1 接线 | 宿主能否**跨进程**调核、两份 schema 是否分权进启动、键位是否双模同判 | **本机 PASS 且已合入 main**：锚 10/10 ×3 模式 + 键位 4/4 ×2 模式；后端全量 391 passed；PR #50 按堆叠合（`main` `d8d5365`），合后 main 复跑同判 | 单机单库实据，四机未复跑，见 §13 |
+| 六·NFR 基线 | 延迟 / 并发上限 / ask token 成本是否成了**可复测基线** | **本机基线成型**：health p50 5–13 ms、profile 15–36 ms、consent 31–52 ms；只读 c=32 700–850 QPS、写 ≈100 QPS；ask ≈2.5k tokens / ≈2.5–3.5 s（10/10） | 单机 dev server + 单客户端进程，**非生产容量**，见 §14 |
 
-**一句话**：仓对齐了、能跑起来了、身份是同一套了、核也切出来独立跑了、宿主已跨进程调核 —— 但「跨 provider（邮箱 / 微信 / 华为）是否合并到同一 principal」仍未覆盖，见 §4.5；核与宿主仍是**同机同库同 Config**，见 §13.5。
+**一句话**：仓对齐了、能跑起来了、身份是同一套了、核也切出来独立跑了、宿主已跨进程调核 —— 但「跨 provider（邮箱 / 微信 / 华为）是否合并到同一 principal」仍未覆盖，见 §4.5；核与宿主仍是**同机同库同 Config**，见 §13.5；NFR 基线已成型（§14）但只是**开发态观测值**，不是生产容量。
 
 ## 1. 时间线
 
@@ -37,6 +38,7 @@
 | 11-07 09:3x–09:4x | Phase 1 现场复跑：锚 10/10 ×3 模式、键位 4/4 ×2 模式、烟测 8/8 | 本文 §13（PR #78） |
 | 11-07 10:0x–10:2x | looma PR #50 首轮 CI 红（189 failed / 68 errors）→ 空库冷启动修复 + 静态守卫改模块定位；CI 全绿 | `ad6c52c`；坑 30–31（§13.4），PR #79 |
 | 11-07 11:2x–11:3x | #50 按堆叠合入 main（不拆刀）；合后 main 复跑锚 10/10 + 键位 4/4 ×2；抓到 schema 版本 CRLF 误报 → LF 归一修复 | `main` `d8d5365`；`db0901b`；坑 32（§13.4） |
+| 11-07 11:3x–12:0x | NFR 基线采集：三进程×三端点×六并发档 + ask 10 轮；抓到写路径并发首轮 READONLY，用七种 PRAGMA 配置对照排除写法问题 | `feat/nfr-baseline`（测量 + 诊断脚本）；本文 §14 |
 
 ## 2. 第一层：四机对拍（验仓）
 
@@ -326,7 +328,7 @@ v4 已吸收且**应予肯定**的：闭环改回已通信号环（不拿信号�
 4. **NFR 基线**：core 单进程 p50/p95 延迟、并发上限、`ask` 端到端 token 成本，形成可复测基线；
 5. **独立发版触发条件**：core 需要独立 CI / 独立容器镜像时，才 `git filter-repo` split 出 `thomas-core` 私有仓（RFC §8 已写，本轮不建仓）。
 
-> 第 1/2/3 项已于 §13 收口；第 4/5 项仍后置。
+> 第 1/2/3 项已于 §13 收口；第 4 项已于 §14 收口（基线成型）；第 5 项（独立发版）仍后置。
 
 ---
 
@@ -400,7 +402,7 @@ v4 已吸收且**应予肯定**的：闭环改回已通信号环（不拿信号�
 | 宿主 http 模式**不再自持**核蓝图，`auth/ask/compliance` 全链路走 `:5300`（锚 B 10/10 打通，非 mock） | 核与宿主**分离部署**（异机 / 异库 / 异 Config）：本轮同机同库同 Config |
 | schema 两 scope 分权建表、空库冷启动与「非空缺 core」fail-fast、版本入账、漂移两档 | 存量库**在线迁移**到"core/product 分权"的路径：本轮只验空库新建 + 已建库幂等 |
 | 键位错配/缺 token 在 http 与 in-process 两模式**判定一致** | `X-User-Id` 在**跨机**服务间传递；跨 provider（邮箱 / 微信 / 华为）同 principal |
-| 回退路径未破：`inprocess` + `split=0` 下锚 10/10、烟测 8/8 | NFR（p50/p95、并发上限、token 成本基线）——单样本耗时不构成基线，属 §12.6 第 4 项 |
+| 回退路径未破：`inprocess` + `split=0` 下锚 10/10、烟测 8/8 | NFR 的**生产级**结论（PG / 多副本 / 真实网络 RTT）——本机基线见 §14，不得外推为容量承诺 |
 
 ### 13.6 复测命令（Dell，`backend/` 下，bash）
 
@@ -446,3 +448,160 @@ SUPABASE_URL= SUPABASE_SERVICE_KEY= SUPABASE_ANON_KEY= SUPABASE_JWT_SECRET= \
 - looma PR [#50](https://github.com/GenzLTD/looma-zervi/pull/50) **已按堆叠合并**（`main` → `d8d5365`），留档分支 `feat/phase1-wire@ad6c52c` 等保留；合后在 main 上复跑：双进程 health `d8d5365`、schema 自测 A/B/C/C2/D/E、锚 B 经宿主 **10/10**（`tokens=3558 3.7s`）、键位 4/4 ×2 模式，全部通过。
 - 追加修复 `db0901b`（坑 32 LF 归一）单独走小 PR；合入后本节实据与版本号口径才完全对齐 Windows/CI 两端。
 - 主线 `main`(looma) `0dbf55e`、`main`(docs) 本轮不动；回滚 = 弃分支 / 删变量（13.3）。
+
+---
+
+## 14. NFR 基线（§12.6 第 4 项：延迟 / 并发上限 / ask token 成本）
+
+> 本节填 §13.5 未证清单最后一项。判据是**可复测**：同一条命令重跑，量级应落在同一档。
+> 采集脚本随代码走：`backend/scripts/nfr_baseline.py`（测量）、`backend/scripts/probe_sqlite_readonly.py`（写路径异常诊断），
+> 均在 looma PR（`test(nfr)` 两支提交）内，**未改任何业务代码、未改开关默认值**。
+
+### 14.1 口径（先说清这份数字能代表什么）
+
+| 维度 | 本轮取值 | 影响 |
+|---|---|---|
+| 拓扑 | 同机（Dell Win11）三进程：`core-fast :5301`（`debug=False`）/ `core-debug :5300`（`run_core.py`，`debug=True`）/ `host :5200`（`THOMAS_CORE_MODE=http`） | 不含跨机、不含真实网络 RTT |
+| 库 | 同一个 `backend/data/looma.db`（SQLite 单文件 + WAL） | 写端点被库级锁串行化，换 PG 必须重测 |
+| 服务端 | Werkzeug dev server（`threaded=True`） | **不是** gunicorn/waitress；数字是"开发态上限观测值"，不是生产容量 |
+| 客户端 | Python `http.client` **长连接** + 线程池，同机回环 | 不含每次 TCP 建连成本；高并发档 QPS 里混有客户端 GIL 开销 → 给的是**下界** |
+| 采样 | 顺序延迟 health 200 / profile 80 / consent 60；并发每档 300 次；ask 10 轮 | 单轮采样，未做多日复采 |
+
+### 14.2 顺序延迟（单请求，ms）
+
+| 目标 | 端点 | n | p50 | p95 | p99 | 错误 |
+|---|---|---|---|---|---|---|
+| core-fast `:5301`（debug=False） | `/health` | 200 | **5.0** | 25.0 | 27.9 | 0 |
+| | `/v1/auth/profile` | 80 | **14.8** | 44.4 | 47.7 | 0 |
+| | `/v1/compliance/consent/grant` | 60 | **31.4** | 60.9 | 63.0 | 0 |
+| core-debug `:5300`（debug=True） | `/health` | 200 | **12.7** | 25.9 | 29.2 | 0 |
+| | `/v1/auth/profile` | 80 | **24.4** | 44.6 | 47.0 | 0 |
+| | `/v1/compliance/consent/grant` | 60 | **37.2** | 59.4 | 70.7 | 0 |
+| host `:5200`（product→core 代理） | `/health` | 200 | **6.8** | 26.7 | 29.0 | 0 |
+| | `/v1/auth/profile` | 80 | **35.6** | 54.7 | 57.7 | 0 |
+| | `/v1/compliance/consent/grant` | 60 | **51.7** | 77.1 | 82.2 | 0 |
+
+三条可直接用的读数：
+
+1. **`debug=True` 的固定税 ≈ +8 ms**：唯一差别就是 dev server 的 debug 中间件 / 逐请求日志（`health` p50 5.0 → 12.7）。生产入口必须 `debug=False`，否则这条税会进每一个请求。
+2. **一次 HTTP 跨进程转发 ≈ +20 ms**（profile 14.8 → 35.6、consent 31.4 → 51.7）。里面含两段开销：客户端→宿主、宿主→核的回环请求，以及**核侧重做一次 token 验签**。这是 Phase 1 选 HTTP 而非 RPC/共享内存的明确代价，量级可接受但不是零。
+3. **写比读贵一倍**（consent 31.4 vs profile 14.8，core-fast 档）：写要拿库级写锁 + 落 audit_logs（同一请求里两次写）。
+
+### 14.3 并发档位（每档 300 次，QPS / p50 ms / 错误数）
+
+**只读端点（`/health`）——到 32 并发仍未饱和：**
+
+| 目标 | c=1 | c=2 | c=4 | c=8 | c=16 | c=32 |
+|---|---|---|---|---|---|---|
+| core-fast | 84 / 14.0 | 185 / 6.9 | 514 / 4.5 | 702 / 10.4 | 735 / 21.4 | 737 / 42.5 |
+| core-debug | 83 / 14.0 | 215 / 5.5 | 504 / 4.9 | 610 / 10.7 | 689 / 22.3 | 726 / 43.9 |
+| host | 107 / 4.9 | 206 / 5.6 | 484 / 4.7 | 778 / 8.2 | **846 / 18.4** | 836 / 37.6 |
+
+- 拐点在 **c=8–16**：QPS 从 500 量级抬到 700–850 后走平，p50 从 4.5 ms 一路涨到 40 ms 量级 —— 是**排队**而不是能力耗尽。
+- 三个目标的上限几乎一样（700–850），说明**瓶颈不在核/代理层，而在同一个 Werkzeug 进程模型 + 单客户端进程**。
+
+**写端点（`consent/grant`）——线性变慢，且首轮有 1–4% 的 5xx：**
+
+| 目标 | c=1 | c=2 | c=4 | c=8 | c=16 | c=32 |
+|---|---|---|---|---|---|---|
+| core-fast | 25.7 / 36.0 / 0 | 43.1 / 41.6 / **10** | 64.1 / 59.4 / **4** | 81.8 / 91.2 / 0 | 100.2 / 155.1 / 0 | 103.0 / 298.9 / 0 |
+| core-debug | 30.2 / 26.7 / 0 | 47.0 / 40.4 / **4** | 68.2 / 55.8 / **3** | 91.3 / 86.8 / 0 | 99.6 / 153.7 / 0 | 105.9 / 291.0 / 0 |
+| host | 21.4 / 47.0 / 0 | 41.9 / 42.3 / **11** | 55.4 / 66.5 / **3** | 79.5 / 95.6 / 0 | 95.7 / 160.5 / 0 | 97.4 / 314.8 / 0 |
+
+- 吞吐天花板 **≈ 100 QPS**，只有只读端点的 1/8 —— SQLite 单写者串行化的直接结果；p50 从 36 ms 涨到 290–315 ms 是排队时间，不是处理变慢。
+- 错误**只出现在 c=2 / c=4**（0.3%–3.7%），c≥8 全 0。这个反直觉的分布引出了 14.5 的坑 33。
+
+### 14.4 ask 端到端 token 成本（经 host `:5200` → 核 `:5300` → DeepSeek，10 轮）
+
+| 指标 | 值 |
+|---|---|
+| 成功率 | **10/10**（全 200，`intent` 全 `rag`） |
+| tokens 均值 / 中位 | **2546 / 2390** |
+| tokens 区间 | 2007 – 3403（合计 25,455） |
+| 端到端耗时 | p50 **2491 ms**，p95 3396 ms，区间 2081–3531 ms |
+
+- **每次真实 RAG 问答 ≈ 2.5k tokens**、≈ 2.5–3.5 s。同一 query 加 nonce 后 tokens 仍波动 ±35%（2007–3403），说明成本主要由**检索命中片段数 + 生成长度**决定，不能用一个常数估。
+- 单价比未配，**本节不给钱，只给 token 量**（配上单价即可换算）。
+- **配额护栏实测生效**：全量那轮 ask 打到第 2 轮起连续 429 —— 因为测试账号 `free` 档 `daily_limit=30`，当日已用满。这条既说明配额不是摆设，也说明**复测前必须先清零配额**（见 14.7 第 3 步），否则 NFR 的 ask 部分会被配额挡掉。
+
+### 14.5 坑 33：并发首轮写同一库，`attempt to write a readonly database`
+
+**现象**：写端点（`consent/grant` → `audit_logs` INSERT）在低并发档出现 0.3%–3.7% 的 500，服务端堆栈固定在：
+
+```
+src/thomas_core/compliance/audit.py:26  in log
+    c.execute('INSERT INTO audit_logs (...) VALUES (...)')
+sqlite3.OperationalError: attempt to write a readonly database
+```
+
+**排除过程（纯 sqlite3 复刻 `_connect()` 的 PRAGMA，不碰业务代码）**：
+
+| 变体 | 失败/总 |
+|---|---|
+| 现状：每连接 `PRAGMA journal_mode=WAL` | 7–8 / 320 |
+| busy_timeout 提到最前 | 7 / 320 |
+| 进程内只设一次 WAL（懒设） | 7 / 320 |
+| 初始化时单连接设一次 WAL | 7 / 320 |
+| 加 `synchronous=NORMAL` | 7 / 320 |
+| **完全不开 WAL**（rollback journal） | 7 / 320 |
+| 换目录（`%TEMP%` → 项目目录） | 8 / 320 |
+
+七种配置失败数一致 ⇒ **与 PRAGMA 写法无关，与开不开 WAL 也无关**。继续收窄：
+
+| 变体 | 失败/总 |
+|---|---|
+| 同一库文件 + 每操作新建连接（服务端真实形态） | **7 / 320** |
+| 8 线程写 **8 个不同库文件** | **0 / 320** |
+| 单线程写同一库文件 | **0 / 320** |
+| 2 线程写同一库（失败数随并发缩放） | **1 / 80** |
+| 同一库 + 失败重试最多 3 次 | **0 / 320**（重试触发 7 次） |
+
+**结论（只写证据支持的部分）**：在**同一库文件上多连接并发首次写**时，SQLite 在 Windows 上会出现瞬时打不开 WAL 侧文件并映射成 `SQLITE_READONLY`；首批之后自愈，**有限重试即可消化**（320 请求 0 失败）。业务 SQL、连接参数、WAL 开关都不是原因。本轮**只在 Windows 复现，Linux 未做同样压测** —— 不得表述为"只有 Windows 有"或"Linux 也有"。
+
+**两条待裁决（不是本节能自己定的）**：
+1. 是否在 `DatabaseManager` 写路径加**有限重试**（约 15 行，`SQLITE_READONLY`/`SQLITE_BUSY` 各重试 1–2 次，退避 20–50 ms）。倾向加：当前 2%–4% 的合规动作对用户是可见 500。
+2. 审计写失败**要不要 fail-closed**（现状：抛异常 → 整个合规动作 500）。倾向保持 fail-closed + 重试，不静默吞 —— 但这条是合规口径，不是性能口径，需产品确认。
+
+### 14.6 能证 / 不能证
+
+| 已证（有原始输出，可复跑） | 未证（不得表述为已验证） |
+|---|---|
+| 三目标 × 三端点的 p50/p95/p99 量级，`debug=True` 与"跨进程转发"各自的开销 | 生产容量：dev server + 单客户端进程，**未测** gunicorn/waitress、多副本、连接池 |
+| 只读端点 c=32 前未饱和（700–850 QPS）；写端点天花板 ≈ 100 QPS（SQLite 单写者） | 换 PG 后的并发上限（必须重测，SQLite 的串行化结论不可外推） |
+| ask 单次 ≈ 2.5k tokens / ≈ 2.5–3.5 s（10 轮，全 `intent=rag`） | 成本随语料增长的曲线、缓存命中率、并发下的 ask 吞吐 |
+| 写路径首轮 READONLY 的成因边界（同库并发/非 PRAGMA/重试可解） | Linux 上的同构压测；跨机网络 RTT 下的分位 |
+
+### 14.7 复测命令（Dell，`backend/` 下，bash）
+
+```bash
+# 0) 前置：main 含 #50/#51；三进程按 14.1 拓扑起（debug=False 参照进程必须单起，不能复用 run_core.py）
+FLASK_PORT=5300 THOMAS_SCHEMA_SPLIT=1 ./.venv/Scripts/python.exe run_core.py &   # 核（debug=True 参照）
+THOMAS_SCHEMA_SPLIT=1 ./.venv/Scripts/python.exe -c "
+from src.thomas_core.app import create_core_app
+create_core_app('production').run(host='127.0.0.1', port=5301, debug=False, threaded=True)" &
+NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost \
+  FLASK_PORT=5200 THOMAS_CORE_MODE=http THOMAS_SCHEMA_SPLIT=1 ./.venv/Scripts/python.exe run.py &  # 宿主（代理模式）
+
+# 1) 清配额（free 档 daily_limit=30，不清则 ask 阶段全 429）
+./.venv/Scripts/python.exe -c "
+import sqlite3; c=sqlite3.connect('data/looma.db')
+c.execute(\"UPDATE quota_records SET used=0 WHERE resource='ask' AND date=date('now','localtime')\"); c.commit()"
+
+# 2) 全量采集（延迟 + 并发档位 + ask 成本）
+./.venv/Scripts/python.exe scripts/nfr_baseline.py \
+  --url core-fast=http://127.0.0.1:5301 --url core-debug=http://127.0.0.1:5300 --url host=http://127.0.0.1:5200 \
+  --health-rounds 200 --auth-rounds 80 --consent-rounds 60 --ask-rounds 10 --ask-target host \
+  --levels 1,2,4,8,16,32 --per-level 300 --sweep-path health,consent --out .tmp-nfr/nfr.json
+#    期望量级：health p50 5–13 ms / profile 15–36 ms / consent 31–52 ms；
+#             只读 c=32 700–850 QPS；写 ≈100 QPS；ask ≈2.5k tokens，10/10 200
+
+# 3) 写路径异常诊断（四组对照，约 10 s）
+./.venv/Scripts/python.exe scripts/probe_sqlite_readonly.py
+#    期望：A>0（个位数/320）、B=0、C=0、D=0
+```
+
+### 14.8 收口状态
+
+- §12.6 第 4 项（NFR 基线）**已收口**：延迟 / 并发 / token 成本三项都有可复跑的四档判据；第 5 项（独立发版 split 新仓）**仍后置**。
+- 采集与诊断脚本随代码进 looma（`test(nfr)` 两支提交），业务代码零改动；基线数字的适用边界写在 14.1 / 14.6，**不得当生产容量用**。
+- 14.5 的两条待裁决（写路径重试、审计 fail-closed）**未改代码**，等裁决后再动 —— 在此之前，写端点在高并发下的错误率应按 0.3%–3.7% 计。
