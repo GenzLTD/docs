@@ -11,7 +11,7 @@
 | 二·本地仿真 | 各机**能否本地把 THOMAS v3.4 跑起来** | **四机全 PASS**（10/10），含真 LLM 调用 | `verdict:` 行 + `tokens>0` + `answer_len>0` |
 | 三·同 sub 复扫 | 同一账号从四机登录是否落到**同一个 principal** | **四机全 PASS**，四值全等 `9ee721d3-…f901` | 四机回执逐字段比对 |
 | 四·抽核刀 4 | 核能否**独立进程**运行（`:5300`），三核能力是否可用 | **四机全 PASS（4/4）**，Phase 0 打钩 | `verdict: PASS` + `tokens>0`，见 §12 |
-| 五·Phase 1 接线 | 宿主能否**跨进程**调核、两份 schema 是否分权进启动、键位是否双模同判 | **本机 PASS**：锚 10/10 ×3 模式 + 键位 4/4 ×2 模式；后端全量 391 passed；looma PR #50 CI 全绿 | 单机单库实据，四机未复跑，见 §13 |
+| 五·Phase 1 接线 | 宿主能否**跨进程**调核、两份 schema 是否分权进启动、键位是否双模同判 | **本机 PASS 且已合入 main**：锚 10/10 ×3 模式 + 键位 4/4 ×2 模式；后端全量 391 passed；PR #50 按堆叠合（`main` `d8d5365`），合后 main 复跑同判 | 单机单库实据，四机未复跑，见 §13 |
 
 **一句话**：仓对齐了、能跑起来了、身份是同一套了、核也切出来独立跑了、宿主已跨进程调核 —— 但「跨 provider（邮箱 / 微信 / 华为）是否合并到同一 principal」仍未覆盖，见 §4.5；核与宿主仍是**同机同库同 Config**，见 §13.5。
 
@@ -35,7 +35,8 @@
 | 11-07 08:3x–09:0x | 四机验收：Surface 首轮编码假失败、Mac/szpeter 改本机核（降级拓扑）后全 PASS | 验收卡 + PR #75/#76（main `8e536d3`） |
 | 11-07 09:1x | Phase 1 接线：schema 分权进启动 + product→core HTTP + 键位共用守卫 | 分支 `feat/phase1-wire` @`117bfde`（只推不合） |
 | 11-07 09:3x–09:4x | Phase 1 现场复跑：锚 10/10 ×3 模式、键位 4/4 ×2 模式、烟测 8/8 | 本文 §13（PR #78） |
-| 11-07 10:0x–10:2x | looma PR #50 首轮 CI 红（189 failed / 68 errors）→ 空库冷启动修复 + 静态守卫改模块定位；CI 全绿 | `ad6c52c`；坑 30–31（§13.4），本文 PR #79 |
+| 11-07 10:0x–10:2x | looma PR #50 首轮 CI 红（189 failed / 68 errors）→ 空库冷启动修复 + 静态守卫改模块定位；CI 全绿 | `ad6c52c`；坑 30–31（§13.4），PR #79 |
+| 11-07 11:2x–11:3x | #50 按堆叠合入 main（不拆刀）；合后 main 复跑锚 10/10 + 键位 4/4 ×2；抓到 schema 版本 CRLF 误报 → LF 归一修复 | `main` `d8d5365`；`db0901b`；坑 32（§13.4） |
 
 ## 2. 第一层：四机对拍（验仓）
 
@@ -331,7 +332,7 @@ v4 已吸收且**应予肯定**的：闭环改回已通信号环（不拿信号�
 
 ## 13. Phase 1 收口：schema 进启动 + product→core HTTP + 键位强制（2026-11-07 09:1x–09:4x）
 
-§12 证的是"核能独立进程跑"；本节证的是"**核被宿主真正调用、schema 分权进了启动流程、键位在两种模式下同一判定**"。对应 §12.6 入口清单第 1/2/3 项。交付在分支 `feat/phase1-wire` @`117bfde`，CI 修复后 tip 为 **`ad6c52c`**（**只推不合**，主线 `main` 仍 `0dbf55e`）。
+§12 证的是"核能独立进程跑"；本节证的是"**核被宿主真正调用、schema 分权进了启动流程、键位在两种模式下同一判定**"。对应 §12.6 入口清单第 1/2/3 项。交付在分支 `feat/phase1-wire` @`117bfde`，CI 修复后 tip 为 **`ad6c52c`**；PR [#50](https://github.com/GenzLTD/looma-zervi/pull/50) **按堆叠合入**（不拆刀），merge commit **`d8d5365`**，四刀提交 `719f95d / 7222bd1 / 78b0b87 / 117bfde / ad6c52c` 均为 main 祖先，且合后 `main` 树 == `ad6c52c` 树 —— 本节实据在 main 上原样成立。
 
 ### 13.1 交付物
 
@@ -352,7 +353,7 @@ v4 已吸收且**应予肯定**的：闭环改回已通信号环（不拿信号�
 | 2 | 宿主后起补 product | 同上 B | `health=200 service=looma-backend tables=58 views=3` |
 | 3 | 空库冷启动（宿主先起、库是空的）→ 允许，自建两 scope | 同上 C / C2 | `health=200 service=looma-backend tables=58 views=3`（与 legacy 逐表相同） |
 | 3b | 库**非空**但缺 core → fail-fast | 同上 C2（先塞一张 `stray_product_table`） | `health=500`，异常文案含"库非空但缺 core 的 users 等 7 表…或临时设 `THOMAS_SCHEMA_SPLIT=0`" |
-| 4 | 版本入账 | 同上 D | `core=95428b16229d` / `product=562f087e931e` |
+| 4 | 版本入账 | 同上 D | `core=95428b16229d` / `product=562f087e931e`（按 **LF 归一后**的 DDL 字节算，见坑 32） |
 | 5 | 漂移两档 | 手工把库里版本置为 `deadbeef0000` | 非严格：`drift=True` + WARNING，照常 `applied=True`；`strict=True`：抛 `SchemaDriftError` |
 | 6 | 宿主 http 模式确实转发 | 停核后打宿主 `/v1/ask` | 核在线：403 `consent_required`（体与状态码来自核）；核离线：**502** `{"error":"core_unreachable","core_url":"http://127.0.0.1:5300",…}`，不是 500 |
 | 7 | 锚 B 打宿主（**跨进程全链路**） | `thomas-sim-verify.py --base-url :5200 --pin 117bfde` | **10/10 PASS**，`ask.rag PASS intent=rag tokens=3133 answer_len=232 3.2s` |
@@ -378,9 +379,9 @@ v4 已吸收且**应予肯定**的：闭环改回已通信号环（不拿信号�
 | `THOMAS_SCHEMA_STRICT` | `0` | `0` \| `1` | `1`：`schema_meta` 记录版本 ≠ 文件版本时抛 `SchemaDriftError` | 设 `0` = 只 WARNING |
 | `FLASK_PORT` | `.env` 写死 `5200` | 5200 \| 5300 | 宿主 5200、核 5300；**起核必须显式传**（承 §12 坑 26） | — |
 
-### 13.4 本节四坑（接 §6 编号 28–31）
+### 13.4 本节五坑（接 §6 编号 28–32）
 
-> 28–29 是收口时自测抓到的；30–31 是 PR #78 合入后 **CI 首轮**抓到的（首轮 189 failed / 68 errors）。一并记在本节，不另开节。
+> 28–29 是收口时自测抓到的；30–31 是 PR #78 合入后 **CI 首轮**抓到的（首轮 189 failed / 68 errors）；32 是 #50 合入后、在 Windows 检出环境上重跑实据时抓到的。一并记在本节，不另开节。
 
 | # | 坑 | 处置 |
 |---|---|---|
@@ -388,8 +389,9 @@ v4 已吸收且**应予肯定**的：闭环改回已通信号环（不拿信号�
 | 29 | **shell 的 `HTTP_PROXY` 会被 `urllib` 继承**：宿主→`127.0.0.1:5300` 的回环调用也可能走代理，核离线时拿到的响应体是代理的纯文本 502，而非设计的 `core_unreachable` JSON —— 两者状态码都是 502，极易误判"降级已生效" | 复测统一 `NO_PROXY=127.0.0.1,localhost`；两版响应体都留在 13.2 第 6 行，按 `Content-Type` 区分（`text/plain` = 代理，`application/json` = 本服务） |
 | 30 | **`THOMAS_SCHEMA_SPLIT` 默认 1 后，空库上直接 fail-fast**：CI 首轮 Backend Tests **189 failed / 68 errors**（`tests/conftest.py` 每个 app 都用新的空 temp db → `core_ready()` 假 → init_db 抛错 → `app._db` 从不建立，`KeyError: 'access_token'`、`'Flask' object has no attribute '_db'` 全是下游症状）。本质是把"空库冷启动"和"指错库"当成了同一件事 | 新增 `schema_loader.is_empty()`：空库（无业务表，`schema_meta` / `sqlite_*` 不算）由宿主按 core→product 顺序补建，产出与 legacy 逐表相同；**只有"非空但缺 core"才 fail-fast**。修复 `ad6c52c`：本地 **391 passed**、CI 全绿 |
 | 31 | 搬迁后的**静态守卫测试写死旧路径**：`test_harmony_timeline_instrumentation.py` 直接读 `src/api/routes/auth_routes.py` → 刀 2 移动后 `FileNotFoundError`（首轮被上面 189 个失败掩盖，转绿后才显形） | 改用 `importlib.util.find_spec("src.thomas_core.routes.auth_routes").origin` 按模块定位，以后再搬不炸 |
+| 32 | **`schema_meta.version` 对文件行尾敏感**：`file_version()` 直接 `sha256(read_bytes())`。仓库 blob 是 LF（`95428b16229d`），Windows `core.autocrlf=true` 检出后工作树变 CRLF（6201B / 123 个 CR，blob 6078B）→ 同一份 DDL 算出 **`6bfe251cf886`** → Linux/CI 建的库拿到 Windows 跑**一律误报 drift**，`THOMAS_SCHEMA_STRICT=1` 时直接 `SchemaDriftError` 起不来。与 docs 侧"冻结锚脚本 CRLF 导致 sha 不符"同一类根因 | `file_version()` 先 `bytes.replace(b"\r\n", b"\n")` 再 hash（`db0901b`）：归一后两端同值、且与既有库记录一致，**不需要重基线**；自测补 E 例（LF 副本与 CRLF 副本必须同版本号）。**已在 Windows 上跑过的库**会留一行 CRLF 版本记录 → 非严格模式启动一次即自愈（写回 LF 值，本机实测 `drift=True` 只出现一次，之后两 scope 均 `drift=False`）；严格模式需先 `UPDATE schema_meta SET version='95428b16229d' WHERE scope='core'` |
 
-另：两份 DDL 是从实库 `sqlite_master.sql` 抽的，**导出会丢 `IF NOT EXISTS`**，在已建库上执行必报 `table ... already exists`。`schema_loader.sql_text()` 执行前用正则补回；`schema_meta.version` 仍按**原文件字节**算 sha（补丁不参与版本号，否则"改一行补丁就报漂移"）。
+另：两份 DDL 是从实库 `sqlite_master.sql` 抽的，**导出会丢 `IF NOT EXISTS`**，在已建库上执行必报 `table ... already exists`。`schema_loader.sql_text()` 执行前用正则补回；`schema_meta.version` 按 **LF 归一后的原文件字节**算 sha（行尾归一见坑 32；运行时的 `IF NOT EXISTS` 补丁不参与版本号，否则"改一行补丁就报漂移"）。
 
 ### 13.5 能证 / 不能证（防误读）
 
@@ -403,7 +405,7 @@ v4 已吸收且**应予肯定**的：闭环改回已通信号环（不拿信号�
 ### 13.6 复测命令（Dell，`backend/` 下，bash）
 
 ```bash
-# 0) 前置：分支 feat/phase1-wire @117bfde（或已合入后的等价提交）
+# 0) 前置：main 已含 #50（merge `d8d5365`）与 LF 版本修复（`db0901b`）；分支留档 `feat/phase1-wire@ad6c52c`
 cd <looma>/backend
 
 # 1) 核（split 模式，端口必须显式给）
@@ -416,7 +418,7 @@ NO_PROXY=127.0.0.1,localhost FLASK_PORT=5200 \
 # 3) 跨进程锚 B（10/10 才算通）
 NO_PROXY=127.0.0.1,localhost <venv>/python <docs>/scripts/thomas-sim-verify.py \
   --backend <looma>/backend --base-url http://127.0.0.1:5200 \
-  --pin ad6c52c --db <looma>/backend/data/looma.db   # 换分支 tip 时同步改 pin
+  --pin d8d5365 --db <looma>/backend/data/looma.db   # 换 main tip 时同步改 pin
 
 # 4) 键位四项：宿主（http 模式）与核各跑一遍，结果须逐项相同
 ./.venv/Scripts/python.exe scripts/verify_user_id_key.py http://127.0.0.1:5200
@@ -431,7 +433,7 @@ NO_PROXY=127.0.0.1,localhost FLASK_PORT=5200 \
 # 6) schema 三分路（离线，不占端口）
 ./.venv/Scripts/python.exe scripts/verify_schema_split.py
 #    期望：A tables=8 / B tables=58 views=3 / C(空库冷启动) tables=58 views=3 health=200
-#          C2(非空缺 core) health=500 fail-fast / D 两行 schema_meta
+#          C2(非空缺 core) health=500 fail-fast / D 两行 schema_meta / E lf==crlf SAME
 
 # 7) 后端全量测试（CI 同款；本机 .env 里有真 Supabase key 时先清空，否则 7 个支付用例会走真网络）
 SUPABASE_URL= SUPABASE_SERVICE_KEY= SUPABASE_ANON_KEY= SUPABASE_JWT_SECRET= \
@@ -441,5 +443,6 @@ SUPABASE_URL= SUPABASE_SERVICE_KEY= SUPABASE_ANON_KEY= SUPABASE_JWT_SECRET= \
 ### 13.7 收口状态
 
 - §12.6 第 1/2/3 项（schema 进启动、product→core HTTP、键位强制）**收口**；第 4（NFR 基线）/5（独立发版 split 新仓）**仍后置**。
-- 分支 `feat/phase1-wire` **只推不合**（tip `ad6c52c`）：looma PR 已开（[#50](https://github.com/GenzLTD/looma-zervi/pull/50)），CI 全绿，等主线裁决；合并动作不在本文范围。
+- looma PR [#50](https://github.com/GenzLTD/looma-zervi/pull/50) **已按堆叠合并**（`main` → `d8d5365`），留档分支 `feat/phase1-wire@ad6c52c` 等保留；合后在 main 上复跑：双进程 health `d8d5365`、schema 自测 A/B/C/C2/D/E、锚 B 经宿主 **10/10**（`tokens=3558 3.7s`）、键位 4/4 ×2 模式，全部通过。
+- 追加修复 `db0901b`（坑 32 LF 归一）单独走小 PR；合入后本节实据与版本号口径才完全对齐 Windows/CI 两端。
 - 主线 `main`(looma) `0dbf55e`、`main`(docs) 本轮不动；回滚 = 弃分支 / 删变量（13.3）。
