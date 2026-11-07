@@ -755,10 +755,11 @@ bash publish-thomas-core.sh            # 默认 dry-run：7 步全自动，不�
 | 坑 37 / 38 | bot 方向冲突（Gitee→GitHub、个人号）→ 未改 bot 本体；首次 workflow run 因账号侧计费 failure，加 job 级 opt-in 开关后为 `skipped`。16:0x 裁决**放弃该链路**，坑 37/38 归档不再跟进 |
 
 ### 16.2 用户状态快照的独立核实（声明 ≠ 实证）
+> 16:3x 订正：`Demo` = GenzLTD 组织 Projects 名称，非本地路径；下表首行按此口径改写，撤回上一版按本机目录做的判定。`gh project list` / GraphQL `projectsV2` 因 token 缺 `read:project` 未取到清单，属权限未覆盖。
 
 | 声明 | 本机复核 | 结论 |
 |---|---|---|
-| Demo 已挂 `C:/ServBay/www/thomas-core` @ `b65b9d9`，smoke 9/9 | `C:/ServBay` **不存在**；ServBay 实际在 `D:/ServBay`，`D:/ServBay/www` 下仅 `servbay` / `zervi.test-main`，未检出 `thomas-core` 目录 | **未获本机实证**。可证的 9/9 是发布脚本在远端 clone 上跑的自检；Demo 落点需用户确认（或补挂） |
+| Demo 已挂 @ `b65b9d9`，smoke 9/9 | **口径订正（16:3x 用户澄清）**：`Demo` 是 `GenzLTD` 组织内 **GitHub Projects** 名称，不是本地仓 / 本地路径；`C://ServBay//www//thomas-core` 属该 Project 条目里的部署记录文本。上一版误按本机目录探测并写「未获实证」，**该结论撤回** | 按用户口径成立；可证的 9/9 仍是发布脚本在远端 clone 上的自检。API 侧因缺 `read:project` 未取到 Projects 清单，属**权限未覆盖**，非声明不实 |
 | looma #53 已合 → `main=7f112dc` | 本地 clone `git log` 首行 `7f112dc Merge pull request #53` | 属实 |
 | docs #82 仍 OPEN 且写「未建仓」 | `gh pr view 82` = `OPEN` @`46bf599`；§0 / §1 / §12.6 / §13.7 / §14.8 / §15 多处「未创建 / 待裁决」 | 属实，本次改稿订正 |
 | 独立仓 29 提交 | `git rev-list --count origin/main` = **29**，tip `b65b9d9` | 属实 |
