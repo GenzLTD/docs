@@ -59,7 +59,7 @@ curl -s -m 10 "http://192.168.3.44:5200/health"
 
 | 步 | 判据 |
 |---|---|
-| health | `service="thomas-core"` 且 `deploy_track="looma"` 且 `git_commit` 以 `7222bd1` 开头 |
+| health | `service="thomas-core"` 且 `deploy_track="looma"` 且 `git_commit` 以 `7222bd1` 或 `78b0b87` 开头（分支 tip 演进，两值均认） |
 | login | HTTP 200，`access_token` 非空 |
 | consent | HTTP 200 |
 | ask | HTTP 200，`intent=rag`，`tokens_used > 0` |
