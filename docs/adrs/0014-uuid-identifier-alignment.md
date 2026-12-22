@@ -111,7 +111,7 @@
 | `PlanetX-harmony` | `LoginPage.ets:281` 用 `util.generateRandomUUID()` 生成 `loginRequest.state` | 仅作一次性 state/防重放，不是业务主键 |
 | `planetx-miniprogram` | 全仓无 UUID；分析 session 用 `sess_${Date.now()}_${random}`；本地草稿用 `b${Date.now()}...` | 非 UUID 的本地句柄 |
 | `ai-passport-pilot` | 采用 `short_id`：`^[A-Za-z0-9]{4,32}$`（4 位 hex 兼容）；明确为 look-up key，不是认证凭证 | 非 UUID |
-| `ImartOS` | 无业务 UUID；`docs/device-link-v1.md` 定义 BLE GATT 固定 128-bit Service/Characteristic UUID 与 8 位十六进制消息 id `m`；`hello_ack.entry_url` 形如 `…/j/{event_id}?short_id=defc`，URL 携带 look-up key `short_id` | BLE UUID 是协议常量（D 类）：**形态必须为随机生成的完整 128-bit 值，不得套用蓝牙基础 UUID 后缀 `0000xxxx-0000-1000-8000-00805f9b34fb`**；v1.0 真源中的 `0000d1e0-…`/`0000d1e1-…`/`0000d1e2-…` 为占位符且形态错误，拟在 `device-link-v1.md` v1.1 替换为随机值（Service `f037f70b-31a1-4734-864f-bf17913f39bc`、RX `0c289b39-d3e3-46e2-99e0-a8f1f5a0d555`、TX `02536e6f-96a2-4efb-91ae-d133d27a084e`，以真源为准，见 D1/D2/D6）。`m` 非 UUID；`entry_url` 有意携带 `short_id`，因 `short_id` 非 UUID 且属公开入口，不触发 `invitation.v1` 的 URL 禁令 |
+| `ImartOS` | 无业务 UUID；`docs/device-link-v1.md` 定义 BLE GATT 固定 128-bit Service/Characteristic UUID 与 8 位十六进制消息 id `m`；`hello_ack.entry_url` 形如 `…/j/{event_id}?short_id=defc`，URL 携带 look-up key `short_id` | BLE UUID 是协议常量（D 类）：**形态必须为随机生成的完整 128-bit 值，不得套用蓝牙基础 UUID 后缀 `0000xxxx-0000-1000-8000-00805f9b34fb`**；v1.0 真源中的 `0000d1e0-…`/`0000d1e1-…`/`0000d1e2-…` 为占位符且形态错误，已于 ImartOS `9a349e5`（`device-link-v1.md` v1.1）替换为随机值（Service `f037f70b-31a1-4734-864f-bf17913f39bc`、RX `0c289b39-d3e3-46e2-99e0-a8f1f5a0d555`、TX `02536e6f-96a2-4efb-91ae-d133d27a084e`，见 D1/D2/D6）。`m` 非 UUID；`entry_url` 有意携带 `short_id`，因 `short_id` 非 UUID 且属公开入口，不触发 `invitation.v1` 的 URL 禁令 |
 | `m5stack-cores3-lite` | 无 UUID | 不适用（固件骨架） |
 
 ---
