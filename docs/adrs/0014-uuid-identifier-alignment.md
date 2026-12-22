@@ -1,6 +1,6 @@
 # ADR 0014: 标识符与 UUID 口径 —— 对照 GB/T 17969.8-2024 的现状盘点与分阶段对齐
 
-- **Status**: **Proposed**（2026-12-22 提交组织成员审阅；按 `adrs/README.md`，由组织 Admin Accept 后生效）
+- **Status**: **Accepted**（2026-12-22 组织 Admin 审阅通过：`szpeter2026` APPROVE 并合入 main；按 `adrs/README.md`，Admin 单人 Accept 即生效）
 - **Date**: 2026-12-22
 - **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `szjason72`）
 - **Drafted-by**: `zervi-genz`
@@ -167,7 +167,7 @@
 
 > 原则：先审阅冻结口径，再改文档/契约，最后才动代码与 CI；存量数据零迁移。每阶段产出独立 PR，可回退。
 
-### 阶段 0 · 审阅与 Accept（当前）
+### 阶段 0 · 审阅与 Accept（已完成：2026-12-22）
 
 1. 提交本 ADR 为 **Proposed** PR（`GenzLTD/docs`），组织成员逐条审阅 D1–D7 与 Open Questions。
 2. 由组织 Admin（`szpeter2026` / `zervi-genz` / `szjason72`）决定是否 Accept；有分歧先改 ADR 文稿，不在实现 PR 里争论。
