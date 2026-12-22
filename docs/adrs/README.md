@@ -26,6 +26,7 @@ GenzLTD 架构决策记录。格式参考 [Michael Nygard ADR](https://cognitect
 | [0011](0011-dsh-bridle-freeze-career-cosmos.md)    | 冻结 dsh-bridle 产品化争论，注意力回到 Career Cosmos 90 天             | Accepted |
 | [0012](0012-thomas-identity-unification.md)        | THOMAS 生态身份统一（Supabase 唯一 IdP / 稳定主键注入 / 网关唯一验签点） | Accepted |
 | [0013](0013-cross-system-isolation-boundary.md)    | 跨系统隔离边界（L0–L4 评级 / 四类边界 × 六维矩阵 / 密钥优先）            | Accepted |
+| [0014](0014-uuid-identifier-alignment.md)         | 标识符与 UUID 口径（对照 GB/T 17969.8-2024 的现状盘点与分阶段对齐）      | Proposed |
 | [治理清单](free-plan-governance-notes.md)          | GenzLTD GitHub Free 计划：治理能力清单（免费 vs 付费增强）             | 参考     |
 | [隔离清单](isolation-boundary-notes.md)            | 隔离边界：现状快照与待办（**会过期，非决策记录**）                       | 参考     |
 

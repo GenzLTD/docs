@@ -45,6 +45,7 @@ nav:
   - ADR 0011: adrs/0011-dsh-bridle-freeze-career-cosmos.md
   - ADR 0012: adrs/0012-thomas-identity-unification.md
   - ADR 0013: adrs/0013-cross-system-isolation-boundary.md
+  - ADR 0014: adrs/0014-uuid-identifier-alignment.md
   - 施工单 0012 身份统一: impl/0012-identity-unification-workorder.md
   - 治理清单: adrs/free-plan-governance-notes.md
   - 隔离边界清单: adrs/isolation-boundary-notes.md
