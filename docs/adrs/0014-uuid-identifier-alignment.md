@@ -111,7 +111,7 @@
 | `PlanetX-harmony` | `LoginPage.ets:281` 用 `util.generateRandomUUID()` 生成 `loginRequest.state` | 仅作一次性 state/防重放，不是业务主键 |
 | `planetx-miniprogram` | 全仓无 UUID；分析 session 用 `sess_${Date.now()}_${random}`；本地草稿用 `b${Date.now()}...` | 非 UUID 的本地句柄 |
 | `ai-passport-pilot` | 采用 `short_id`：`^[A-Za-z0-9]{4,32}$`（4 位 hex 兼容）；明确为 look-up key，不是认证凭证 | 非 UUID |
-| `ImartOS` | 无业务 UUID；`docs/device-link-v1.md` 仅有 BLE GATT 固定 128-bit Service/Characteristic UUID（`0000d1e0-…`、`0000d1e1-…`、`0000d1e2-…`），消息 id `m` 为 8 位十六进制 | BLE UUID 是协议常量；`m` 非 UUID |
+| `ImartOS` | 无业务 UUID；`docs/device-link-v1.md` 定义 BLE GATT 固定 128-bit Service/Characteristic UUID 与 8 位十六进制消息 id `m`；`hello_ack.entry_url` 形如 `…/j/{event_id}?short_id=defc`，URL 携带 look-up key `short_id` | BLE UUID 是协议常量（D 类）：**形态必须为随机生成的完整 128-bit 值，不得套用蓝牙基础 UUID 后缀 `0000xxxx-0000-1000-8000-00805f9b34fb`**；v1.0 真源中的 `0000d1e0-…`/`0000d1e1-…`/`0000d1e2-…` 为占位符且形态错误，拟在 `device-link-v1.md` v1.1 替换为随机值（Service `f037f70b-31a1-4734-864f-bf17913f39bc`、RX `0c289b39-d3e3-46e2-99e0-a8f1f5a0d555`、TX `02536e6f-96a2-4efb-91ae-d133d27a084e`，以真源为准，见 D1/D2/D6）。`m` 非 UUID；`entry_url` 有意携带 `short_id`，因 `short_id` 非 UUID 且属公开入口，不触发 `invitation.v1` 的 URL 禁令 |
 | `m5stack-cores3-lite` | 无 UUID | 不适用（固件骨架） |
 
 ---
@@ -145,10 +145,12 @@
 > 以下 D1–D7 为本 ADR 拟冻结的口径，Accept 后作为各仓契约与实现依据；如不同意请按编号提出修改。
 
 - **D1（唯一合法的「UUID」）**：组织内称「UUID」时，仅指 **128 位 UUIDv4（随机生成）**，对外表示统一为 **36 位小写带连字符的 8-4-4-4-12 规范字符串**。需要 URN 形式时使用 `urn:uuid:` 前缀。其他任何 8 位码、短 ID、32 位 hex、带前缀字符串都不得称为 UUID。
-- **D2（三类标识符分类）**：
+  - **例外：蓝牙 GATT 的 128 位 Service/Characteristic UUID 属协议常量（D 类），只要求为随机生成的完整 128 位值、不得套用蓝牙基础 UUID 后缀 `0000xxxx-0000-1000-8000-00805f9b34fb`，不适用 v4 版本位要求。** 它是 128 位值但不是 UUIDv4，故不在本条「UUID = v4」的称谓范围内，统一按 D 类协议常量登记。
+- **D2（四类标识符分类）**：
   - **A 类 · 业务 UUID**：实体主键/外键（如 `users.id`、`jobfair_events.id`、`applications.id`），服务端生成 v4，稳定不复用；
   - **B 类 · 派生标识**：带前缀或变换形态的字符串（`tle_{uuid_short}`、`att_{uuid_short}`、`resume-{uuid}`、`app-{uuid}`、32 hex 路径段），保留现状，不称 UUID，格式与唯一性由各自契约/表约束；
-  - **C 类 · 句柄/短码/随机串**：`short_id`（4–32 位字母数字）、8 位邀请码、8 hex 消息 id（`m`）、`sess_*` 分析会话 id、BLE GATT 固定 UUID 等。**C 类不是 UUID，也不具备认证语义**；任何系统不得以 C 类单独作为身份或授权依据。
+  - **C 类 · 业务句柄/短码/随机串**：`short_id`（4–32 位字母数字）、8 位邀请码、8 hex 消息 id（`m`）、`sess_*` 分析会话 id。此类值有生命周期、可回绕、可变更。**C 类不是 UUID，也不具备认证语义**；任何系统不得以 C 类单独作为身份或授权依据。其中 `m` 的唯一性边界：**仅在单次 BLE 连接内唯一，允许回绕，不跨连接、不持久化**，不得当作全局唯一 ID 或幂等键使用。
+  - **D 类 · 协议常量**：编译期固定、永不变化的值——BLE GATT 128-bit Service/Characteristic UUID、`device-link-v1.md` 的 `\n` 分帧终止符、`err.code` 枚举等。D 类与 C 类同属「非 UUID」，但语义不同：C 类是运行时业务句柄，D 类是协议级固定常量；两者不得混列。D 类不是 UUID，也不具备认证语义。
 - **D3（生成与存储）**：
   - 持久化业务对象的主键由**服务端生成** UUIDv4；与用户输入无关；不得由客户端指定主键；
   - 客户端生成的 UUID 仅允许用于 nonce、请求 `state`、幂等键组件等临时用途，**不得**作为用户/设备身份或授权依据；
@@ -156,7 +158,7 @@
   - 对外 API、日志、事件、跨服务传输一律使用规范字符串；跨后端不互传内部 ID 作权威引用（沿用 ADR 0012 与 `resume_identity.v1.json` 的 `external_id` / principal 映射）。
 - **D4（前缀与派生 ID 登记）**：现有前缀白名单为 `tle_`、`att_`、`resume-`、`app-` 以及 32 hex 路径段；新增业务前缀须在各仓契约或本 ADR 的 Amendment 中登记后才能上线。带前缀字符串不是 UUID 的标准表示，禁止拿前缀做跨系统类型解析的唯一依据。
 - **D5（版本策略）**：组织继续使用 UUIDv4；不引入 UUIDv6/v7/v8，除非国家标准更新或另立 ADR 评估并完成跨仓兼容设计。
-- **D6（设备与护照侧）**：`ai-passport-pilot`、`ImartOS`、`m5stack-cores3-lite` 当前不引入设备业务 UUID；`short_id` 与 BLE GATT 常量 UUID 维持原定位。若后续设备需要稳定身份，应另立 ADR 定义设备凭证/公钥机制，不能复用 `short_id` 或 BLE UUID 充当认证。
+- **D6（设备与护照侧）**：`ai-passport-pilot`、`ImartOS`、`m5stack-cores3-lite` 当前不引入设备业务 UUID；`short_id`（C 类）与 BLE GATT 常量 UUID（D 类）维持原定位。在 `device-link-v1.md` 中，设备身份 = `short_id` + BLE 广播名（`Passport-XXXX`），二者均**不可当鉴权依据**；若后续设备需要稳定身份，应另立 ADR 定义设备凭证/公钥机制，不能复用 `short_id` 或 BLE UUID 充当认证。
 - **D7（表述边界）**：任何对外说明只能声称「UUID 生成与格式符合 GB/T 17969.8-2024（等同 ISO/IEC 9834-8:2014）」，不得扩大为「全部标识体系符合国标」。
 
 ---
@@ -179,7 +181,8 @@
    - `zervi-rust/contracts/jobs/{fair_match,jd_match,resume_identity}.v1.json`；
    - `looma-zervi/backend/contracts/{identity,timeline,trust,payment}.v1.json`；
    - `gfcc/signal.envelope.v1.json`（nonce 已是 uuid4 hex）、`invitation.v1.json`（客户端 UUID 非权威）；
-   - `ai-passport-pilot/contracts/jobfair-checkin-v1.json`（`short_id` 非 UUID、非凭证）。
+   - `ai-passport-pilot/contracts/jobfair-checkin-v1.json`（`short_id` 非 UUID、非凭证）；
+   - **`ImartOS/docs/device-link-v1.md`**：新引入 C 类/D 类标识最多的一份——`m`（8 hex）、`short_id`（回传）、`err.code` 枚举、三处 BLE GATT UUID。须显式声明「本文件引入哪些标识符、各属哪一类」，并按 D1 例外与 D2/D6 把 BLE UUID 改为随机完整 128-bit 值、补 `m` 的连接内唯一边界。
 4. 更新 `contracts/jobs/MATRIX.md` 的标识列，链到本 ADR。
 5. **完成标志**：契约 PR 通过各自 CI，无对外响应字段/语义变更。
 
@@ -201,7 +204,7 @@
 
 ### 阶段 4 · 存量例外登记与收尾（持续）
 
-1. 登记并保持不动的例外：`documents.id`（BIGSERIAL）、`short_id`、8 位邀请码、8 hex 消息 id、`sess_*` 分析 ID、`resume-*`/`app-*`、`tle_*`/`att_*`、32 hex 路径段、BLE GATT 固定 UUID。
+1. 登记并保持不动的例外：`documents.id`（BIGSERIAL）、`short_id`、8 位邀请码、8 hex 消息 id（`m`）、`sess_*` 分析 ID、`resume-*`/`app-*`、`tle_*`/`att_*`、32 hex 路径段、BLE GATT 固定 UUID（D 类协议常量；形态要求见 D1 例外，v1.0 占位符须先按 v1.1 更正为随机完整 128-bit 值）。
 2. 不进行存量数据回填、不把 `user_id` 从 `TEXT` 迁到 `UUID`。
 3. 未来若确需时间有序 UUID（v7）或设备身份 UUID，另开 ADR，不修改本 ADR 原文。
 4. **完成标志**：例外清单在本 ADR 或附件中有唯一记录；后续新增标识可追溯到口径。
@@ -217,7 +220,7 @@
 3. **前缀登记 owner**：B 类前缀是「仅现有四个 + 32hex」冻结，还是给一个申请入口？  
    *建议默认*：冻结现有；新增走本 ADR Amendment，由组织 Admin 批。
 4. **`short_id` 长度/字符集**：是否需要在本 ADR 统一成 `^[A-Za-z0-9]{4,32}$`，并与护照契约逐字一致？  
-   *建议默认*：以 `jobfair-checkin-v1.json` 为准，不扩到其他场景。
+   *结论（已有现成答案，无需再讨论）*：`device-link-v1.md` §3.2 已用 `^[A-Za-z0-9]{4,32}$` 校验 `hello_ack.short_id`，与 `jobfair-checkin-v1.json` 逐字一致。本 OQ 按「以 `jobfair-checkin-v1.json` 为准」冻结，不扩到其他场景。
 5. **设备 UUID**：ImartOS 后续要不要给设备发业务 UUID？  
    *建议默认*：暂不；先由后续设备凭证 ADR 决定。
 6. **是否评估 UUIDv7**：是否要在国标更新前保持 v4？  
