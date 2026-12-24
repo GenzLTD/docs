@@ -63,7 +63,7 @@
 
 - **版本**：device-link **v1.2**（wire `v` 仍 = `1`）
 - **日期**：2026-12-25
-- **真源基线（候选 sha）**：`GenzLTD/ImartOS@d63b8ed`（分支 `feat/device-link-device-auth`）；权威向量 `docs/device-link-v1.vectors.json` sha256(LF) = `88496b6f04a0e86258222126b130b4ed0c1f815527d24a5fd1f085c3d7f434c4`（5949 B）。**最终 sha 以真源合并提交为准**，合并后回填本行。
+- **真源基线**：`GenzLTD/ImartOS@3e9b3b66aa10ae397d0fac049109f49148ad514f`（PR #2 merge commit，2026-12-25；候选 head `d63b8ed`）；权威向量 `docs/device-link-v1.vectors.json` sha256(LF) = `88496b6f04a0e86258222126b130b4ed0c1f815527d24a5fd1f085c3d7f434c4`（5949 B，已回填核实）；消费仓 `ai-passport-pilot@9f12e15` 已同步同 sha。
 - **变更摘要**（设备凭证增量，承接 ADR 0017 D3/D4 裁定 P-256）：
   - `hello_ack.d` 增 `pubkey`（未压缩 P-256，`04‖X‖Y` 65B hex）、`pubkey_algo`（`ecdsa-p256-sha256`）、`device_id`（可选，指纹）。
   - 新增 `challenge` / `challenge_ack`（challenge/nonce 在场证明）。
