@@ -98,6 +98,7 @@
 | R1 | 把「97 checks 绿」读成「产品可交付」（与 ADR 0010「ADR 已合进 docs ≠ 微信已能收款」同型） | D6 写死：完成状态只记在验收文档；本 ADR 不改状态 |
 | R2 | 门禁挂在 ImartOS，但改动常发生在消费仓（ai-passport / m5），「红在别处、发现得晚」 | 消费仓 PR 模板引用本 ADR；可选加每日定时对拍（OQ2） |
 | R3 | 跨仓凭据用个人全域 PAT → 违反 ADR 0013 密钥维（per-repo token；禁个人 PAT 全域授权） | 只用只读 fine-grained token 或 GitHub App（OQ1） |
+| R4 | 门禁装上后仍可能因**平台侧未分配 runner** 而红（与 ADR 0013 B4 同型）：2026-12-24 实测 `ImartOS#1` / `YeDall#1` 的 job `runner_name=""`、`steps=[]` | 按本仓 `README.md` 的「平台侧 CI 不可用韧性例外」：PR 内附本地等效证据（`check_device_link_contract.py --require-all` 输出：97 checks, 0 failed, 0 skipped）；组织侧另查 Actions runner 配额 |
 
 ## Open Questions（请审阅人逐项回复）
 
@@ -127,6 +128,7 @@
 - `GenzLTD/ImartOS`：`docs/device-link-v1.md`（v1.1）、`docs/device-link-v1.vectors.json`、`tools/check_device_link_contract.py`（@ `9971097`）
 - [ADR 0001](0001-lab-wukong-canonical.md)、[ADR 0012](0012-thomas-identity-unification.md)、[ADR 0013](0013-cross-system-isolation-boundary.md)、[ADR 0014](0014-uuid-identifier-alignment.md)
 - [`isolation-boundary-notes.md`](isolation-boundary-notes.md) §五（2026-12-24 device-link 快照）
+- 落地 PR：`GenzLTD/docs` #84（本 ADR 及 0016/0017、隔离快照 §五）· `GenzLTD/ImartOS` #1（CI 对拍门禁 + 权威向量）· `GenzLTD/YeDall3.0.1` #1（评审材料 + ADR 引用与 HEAD 台账修正）
 
 ## 审阅方式
 

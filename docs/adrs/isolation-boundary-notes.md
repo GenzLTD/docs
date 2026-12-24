@@ -132,6 +132,7 @@ gh api repos/GenzLTD/docs/actions/runs/<run_id>/jobs
 | 网络出口 | **CORS 允许任意来源**；8883 为 EMQX **默认自签**；`tls internal`（本机 Caddy）；ACME / 生产 DNS 未验证 | L0/L1（网络维未收口） | LSE §7 `Access-Control-Allow-Origin: *`；LSE §4.3；`PRODUCTION_DEPLOY_PLAN.md:40`（`allow_origin(Any)` / `CorsLayer::permissive()`） |
 | 日志审计 | **未取证** | — | 本轮未取证，不得外推 |
 | 时序配额 | 结果接口已加限流（30 req/min，超限 429） | 正面 | `YeDall3.0.1@f684d55` commit message 与 `device_link.rs` |
+| 门禁可用性 | ⚠️ **装上但暂不可跑**：`ImartOS#1` 与 `YeDall#1` 的 job `runner_name=""`、`steps=[]`（约 8s 失败，runner 未被分配）；同日 `docs#84` 正常分配 runner | 平台侧（非内容） | `gh api repos/GenzLTD/ImartOS/actions/jobs/<id>`（runner_name 空）对照 `docs` 成功 job `runner=GitHub Actions 1000006896`（2026-12-24） |
 
 **评级结论**：按 ADR 0013 D1「最弱一维」，**device-link 线当前为 L1** → 一律**不得**对外表述为「已隔离」「可对外试用」；PG §10.3 的 go/no-go 未满足。
 
