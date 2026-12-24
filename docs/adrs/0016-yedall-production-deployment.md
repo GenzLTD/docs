@@ -15,7 +15,7 @@
 `YeDall3.0.1/docs/PRODUCTION_DEPLOY_PLAN.md`（main，`c67954a`）已自列 **5 个决策项（D1–D5）** 与 **M0 上线阻断项**，但全部是「推荐 / 待团队评审」——没有治理载体；PR #1 的 `LOCAL_SIMULATION_ENV.md`（LSE）进一步给出了本机仿真取证。同时三处口径已经在打架：
 
 1. **域名**：部署方案 / 客户端 `CLOUD_HOSTS` 是 `api.yedall.com`；`ImartOS/docs/device-link-v1.md:110` 与 `device-link-v1.vectors.json` 的 `entry_url` 示例仍是 `https://api.szbolent.com/...`（106 上跑的是 `looma-zervi`，`/v1/device-link/result` 实测 404）。
-2. **隔离**：按 ADR 0013「最弱一维」评级，这条线当前 **L1** —— LSE §7 复现 `Access-Control-Allow-Origin: *`；§4.3 与 §7 记录 8883 用 EMQX 默认自签证书；`infra/docker/docker-compose.yml:132,207` 明文 `JWT_SECRET: yedall-dev-jwt-secret-change-in-prod` → **不得对外表述为「已隔离」**。
+2. **隔离**：按 ADR 0013「最弱一维」评级，这条线当前 **L1** —— LSE §7 复现 `Access-Control-Allow-Origin: *`；§4.3 与 §7 记录 8883 用 EMQX 默认自签证书；`infra/docker/docker-compose.yml:132,168,209` 明文 `JWT_SECRET: yedall-dev-jwt-secret-change-in-prod` → **不得对外表述为「已隔离」**。
 3. **数据库形态**：LSE §7 复现「无 migration 的库快速登录 500」；`PRODUCTION_DEPLOY_PLAN.md` §1.1 记录 init SQL 与 migrations 双源漂移。
 
 ---
@@ -31,7 +31,7 @@
 - **D7（M0 阻断项，零容忍）**：以下四项必须先修复合入 main，才允许任何生产形态部署：
   - **B1 auth 子路由全部 404**：`iot-auth-service/src/lib.rs:63-102` 用 axum 0.8 的 `/{id}` 语法，而 `backend/Cargo.toml:33` 锁 `axum = 0.7`（只认 `:id`）→ 路由被注册成字面量；LSE §7 复现 `/api/devices/dev1/detail` → 404。修法二选一：统一改 `:xxx`（推荐，与 `iot-device-service/src/main.rs:118` 一致），或整体升 axum 0.8（不建议在上线前做）。
   - **B2 schema 双源漂移**：`infra/postgres/init/001-002` 与 `auth/migrations/001-004` 两套平行表定义（如 `idx_sms_codes_phone` 的 `DESC` 不一致）；LSE §7 复现「无 migration 的库快速登录 500」。须二选一收敛为唯一真源，并用 `sqlx migrate base` 登记基线。
-  - **B3 密钥明文 / fail-open**：`infra/docker/docker-compose.yml:132,207` 的 `JWT_SECRET: yedall-dev-jwt-secret-change-in-prod`（`PRODUCTION_DEPLOY_PLAN.md:36` 已列）→ 一律环境变量注入 `${JWT_SECRET:?required}` 式 fail-closed；LSE §4.2 的 `sim-*` 值仅限仿真。
+  - **B3 密钥明文 / fail-open**：`infra/docker/docker-compose.yml:132,168,209` 的三处 `JWT_SECRET: yedall-dev-jwt-secret-change-in-prod`（`PRODUCTION_DEPLOY_PLAN.md:36` 已列）→ **按 ADR 0017 D6=(a) 联动改写**：收编后验签密钥为 **`JWKS_URL`（Supabase JWKS / ES256）与过渡 HS256 密钥**，二者均环境变量注入、fail-closed（`${...:?required}` 式），禁用任何 `change-in-prod` 明文；LSE §4.2 的 `sim-*` 值仅限仿真。
   - **B4 客户端覆盖值必须带 `https://`**：见 D2；`USE_LOCAL_HOSTS` 口径按部署方案 §1.1-3 执行（保持 `true` + 运行时覆盖，或出专用包）。
 - **D8（CORS 收口）**：现状 `allow_origin(Any)` / `CorsLayer::permissive()`（`PRODUCTION_DEPLOY_PLAN.md:40`，LSE §7 复现 `*`）→ 必须改为显式来源白名单。属 ADR 0013 的「网络出口」维。
 - **D9（隔离等级与取证）**：本线现状 **L1**（最弱一维 = 密钥：明文 JWT + 设备无密钥）。任何「已隔离 / 可对外试用」的结论必须附 ADR 0013 要求的取证；快照落在 [`isolation-boundary-notes.md`](isolation-boundary-notes.md) §五。

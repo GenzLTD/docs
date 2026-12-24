@@ -126,7 +126,7 @@ gh api repos/GenzLTD/docs/actions/runs/<run_id>/jobs
 
 | 维度 | 现状 | 等级/判定 | 证据 |
 |---|---|---|---|
-| 密钥 | compose **明文** `JWT_SECRET: yedall-dev-jwt-secret-change-in-prod`；仿真环境用 `sim-*` 测试值；**设备侧无密钥** | **L1（最弱一维 → 整条线 L1）** | `infra/docker/docker-compose.yml:132,207`；`PRODUCTION_DEPLOY_PLAN.md:36`；LSE §4.2 |
+| 密钥 | compose **明文** `JWT_SECRET: yedall-dev-jwt-secret-change-in-prod`；仿真环境用 `sim-*` 测试值；**设备侧无密钥** | **L1（最弱一维 → 整条线 L1）** | `infra/docker/docker-compose.yml:132,168,209`；`PRODUCTION_DEPLOY_PLAN.md:36`；LSE §4.2 |
 | 身份 | 用户 token 由 `iot-auth-service` 自签（`jsonwebtoken`）；结果接口已加 JWT + `short_id` 归属校验（`DEVICE_LINK_REQUIRE_AUTH`）；设备无凭证 | L1（用户身份与 ADR 0012 关系未定；设备身份演示级） | `backend/services/iot-auth-service/src/services/jwt.rs`；`YeDall3.0.1@f684d55` `handlers/device_link.rs` |
 | 数据 | 5432/6379/27017 **未映射宿主机端口**（正面）；但无 migration 的库快速登录 500（schema 双源漂移） | L1（隔离靠编排，schema 未收敛） | LSE §6「PostgreSQL、Redis、Mongo 无宿主机端口映射」；LSE §7；`PRODUCTION_DEPLOY_PLAN.md` §1.1-2 |
 | 网络出口 | **CORS 允许任意来源**；8883 为 EMQX **默认自签**；`tls internal`（本机 Caddy）；ACME / 生产 DNS 未验证 | L0/L1（网络维未收口） | LSE §7 `Access-Control-Allow-Origin: *`；LSE §4.3；`PRODUCTION_DEPLOY_PLAN.md:40`（`allow_origin(Any)` / `CorsLayer::permissive()`） |
