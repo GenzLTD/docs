@@ -1,0 +1,95 @@
+# ADR 0017: device-link 设备身份与凭证 —— `short_id` 非凭证、设备密钥与绑定/撤销
+
+- **Status**: **Proposed（门禁化）** —— 见「Accept 门禁 / 复核触发点」；本 PR 只提请审阅，不请求 Accept
+- **Date**: 2026-12-24
+- **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `szjason72`）
+- **Drafted-by**: AI 辅助起草（承接 [ADR 0014](0014-uuid-identifier-alignment.md) D6 与 `device-link-v1.md:51` 的「须另立 ADR」）
+- **Consulted**: [ADR 0012](0012-thomas-identity-unification.md)（Supabase 唯一 IdP / 网关唯一验签点）· [ADR 0014](0014-uuid-identifier-alignment.md)（D2 C 类 / D6 设备侧）· [ADR 0015](0015-device-link-three-layer-boundary.md)（真源与门禁）· `ImartOS/docs/device-link-v1.md` v1.1 · `YeDall3.0.1/docs/PRODUCTIZATION_GUIDANCE.md` §4.1 P0 / §4.3 P0 / §9.3–9.4 · `YeDall3.0.1@f684d55` 的 `device_link.rs`
+- **Tags**: device-identity, credentials, short-id, device-key, binding, revocation, replay, yedall, adr-0012
+- **最近核实现网日期**: 2026-12-24
+
+---
+
+## Context
+
+### 为什么需要本 ADR
+
+- PG §4.1 把两件事列为 P0：**设备身份仍是演示级**、**没有设备安全绑定**；§9.3/§9.4 待拍板「短 ID + 设备密钥，还是先做配号和绑定」「是否需要强认证、挑战响应和防重放」。
+- **ADR 0014 D6 已经写死**：在 `device-link-v1.md` 中设备身份 = `short_id` + BLE 广播名（`Passport-XXXX`），二者均**不可当鉴权依据**；「若后续设备需要稳定身份，应另立 ADR 定义设备凭证/公钥机制」。
+- `device-link-v1.md:51` 同样写「如需设备稳定身份，须另立 ADR」—— **本 ADR 就是那条 ADR**。
+
+### 2026-12-24 取证
+
+| # | 现状 | 证据 |
+|---|---|---|
+| 1 | 后端结果接口已加 JWT + 归属校验，但**设备侧仍无密钥** | `YeDall3.0.1@f684d55`：`GET /v1/device-link/result` 在 `DEVICE_LINK_REQUIRE_AUTH=true` 时校验 Bearer token + `device_link_bindings` 归属；`POST /v1/device-link/bind` 记 `short_id → user_id`（他人已绑则 409）；rate limit 30/min；migration `006_device_link_bindings.sql`；源码注释原文「A short_id is still a query handle, never a credential」 |
+| 2 | 用户 token 由 YeDall 自签 | `backend/services/iot-auth-service/src/services/jwt.rs` 用 `jsonwebtoken` 签发 access/refresh；`infra/docker/docker-compose.yml:132,207` 明文 `JWT_SECRET` |
+| 3 | YeDall 后端**无 Supabase 痕迹**，与 ADR 0012 的关系未定义 | `grep -rli supabase backend docs` → 0 命中；ADR 0012 要求 Supabase 为唯一 IdP、网关为唯一验签点（JWKS ES256 + HS256 双轨） |
+| 4 | 设备链路当前无任何「设备证明自己」的机制 | `device-link-v1.md` 的 `hello/hello_ack` 只交换 `short_id`/`fw`/`entry_url`；`m` 为 8 hex 连接内句柄（ADR 0014 D2） |
+
+---
+
+## Decision Proposal（请逐条审阅）
+
+- **D1（身份分层）**：**用户身份**沿用 ADR 0012（Supabase IdP、网关验签、`X-User-Id = sha256(supabase_uid)`）；**设备身份**独立（设备密钥对）；两者在 YeDall 侧**只以「绑定关系」关联**（`user_id ↔ short_id/device_id`）。绑定动作必须同时满足：已验签的用户态 + 设备在场证明（设备私钥签名的一次性 challenge）。
+- **D2（`short_id` 定位不变）**：维持 ADR 0014 D6 + `f684d55` 源码注释的口径 —— `short_id` 仅作查找/路由/展示句柄，**不得单独作为身份凭证或授权依据**；BLE 广播名 `Passport-XXXX` 同理。任何以 `short_id` 代替鉴权的接口按缺陷处理。
+- **D3（设备密钥模型，建议）**：
+  - 算法：**Ed25519**（如组织有国密诉求另议 SM2，见 OQ2）；
+  - 生成/保存：配号时**设备侧生成私钥、永不出设备**；后端只登记公钥（另存 `sha256(pubkey)` 短指纹供人工核对）；
+  - 生命周期：配号 → 登记公钥 → 配对批准 → 正常鉴权 → **撤销**（deny list，立即可作废）→ **轮换**（撤销 + 重新登记）；
+  - 载体：见 OQ1（嵌入式密钥保护 / 安全元件 / 固件 NVS + 读保护）。
+- **D4（防重放）**：每个会话一次 `challenge/nonce`，设备签名覆盖 `session + nonce + payload_hash`；消息 `m` 维持 ADR 0014 D2 的边界（**单次 BLE 连接内唯一、可回绕、不持久化**），不得当幂等键或跨连接 nonce。
+- **D5（边界）**：设备**不持有云端 token**（PG §2.1）；设备→云的验证在网关/后端完成；手机端（ImartOS）不代持设备私钥，只做转发与展示。
+- **D6（与 ADR 0012 的关系必须二选一）**：YeDall `iot-auth-service` 的自签 JWT 必须归属其一并在本 ADR 记录：
+  - **(a) 收编**：作为 ADR 0012 网关验签点的下游，口径对齐（同 JWKS 双轨 ES256/HS256，验签点唯一）；
+  - **(b) 独立 identity domain**：走 ADR 0012 的 Amendment 明确边界与例外。
+  不得在无 ADR 记录的情况下并行自签 + 明文 secret。
+- **D7（本 ADR 不决定）**：设备数据分级（profile tags / 事件账本属 ADR 0002 的哪一级、能否出境）留待 OQ4；OTA 签名放 Phase 2（PG §5）。
+
+---
+
+## Accept 门禁 / 复核触发点
+
+**Accept 门禁（须全部满足）**
+
+1. 「伪造设备 / 重放 / 旧密钥 / 越权绑定」四类测试可复现，脚本与记录写入 YeDall 与 ImartOS 的验收文档（不得只写在本 ADR）。
+2. D3 的密钥生命周期落地文档入仓；协议层新增字段（若有）按 ADR 0015 D2 走真源 PR + 权威向量。
+3. D6 的 (a)/(b) 由 ADR 0012 owner 给出裁定。
+4. `short_id` 非凭证的红线在 `device-link-v1.md` 与 PG 中的表述一致（不得一边写「非凭证」一边以 `short_id` 鉴权）。
+
+**复核触发点**
+
+- Phase 3（PG §5「安全与生产化」）启动时，或 **2027-03-31**（先到先复）。届时若 Phase 3 未启动，由 owner 复核本 ADR 状态，**不得默认悬置**。
+
+## Consequences
+
+- 正面：PG 两个 P0 缺口（身份演示级 / 无安全绑定）有了唯一裁决出口；ADR 0014 D6 的「另立 ADR」承诺被兑现；YeDall 自签 JWT 与 0012 的关系被摆上台面。
+- 代价：固件（ai-passport-pilot）需引入密钥存储与签名；后端需公钥登记 + deny list；ImartOS 绑定流程增加一次在场证明。
+- 纪律：完成「`short_id → user_id` 绑定」（`f684d55`）只是**归属**，不等于**设备身份认证**。
+
+## Risks
+
+| # | 风险 | 缓解 |
+|---|---|---|
+| R1 | 继续以 `short_id` 当凭证，实质推翻 ADR 0014 D6 与 `device-link-v1.md:51` | 需在 PR 里显式否决；评审意见按 D2 记 |
+| R2 | 自签 JWT + 明文 secret 不收编 → 出现第二套 Identity（重演 ADR 0012 之前的重复用户表） | D6 (a)/(b) 二选一；与 ADR 0016 D7-B3 联动 |
+| R3 | 密钥载体选型（NVS/安全元件）影响 BOM 与固件体积 | OQ1 先定；Phase 2 前可先用固件读保护过渡，但须记录为临时口径 |
+
+## Open Questions
+
+1. **私钥载体**：MCU 内建密钥保护（Flash 读保护）、外置安全元件（如 ATECC608A 类），还是先固件 NVS + 读保护过渡？
+2. **算法**：Ed25519 还是 SM2？
+3. **配号签发路径**：BLE provisioning、USB，还是厂家预置？
+4. **设备本地数据分级**：profile tags、事件账本属 ADR 0002 的 `L0_PII` / L1 / 公开哪一级？能否落盘、能否出境？（判定依据可引 `lab-genz-brain-m2` 的 64 矩阵 —— 引用，不搬代码）
+5. **绑定主键**：`users.id`（A 类 UUIDv4）还是 ADR 0012 的 `external_id` / principal 映射？
+
+## 参考
+
+- `GenzLTD/YeDall3.0.1@f684d55`：`backend/services/iot-device-service/src/handlers/device_link.rs`、`migrations/006_device_link_bindings.sql`、`backend/services/iot-auth-service/src/services/jwt.rs`
+- `GenzLTD/ImartOS/docs/device-link-v1.md`（v1.1，第 51 行「须另立 ADR」）
+- `GenzLTD/YeDall3.0.1/docs/PRODUCTIZATION_GUIDANCE.md` §4.1 P0、§4.3 P0、§9.3–9.4
+- [ADR 0012](0012-thomas-identity-unification.md)、[ADR 0013](0013-cross-system-isolation-boundary.md)、[ADR 0014](0014-uuid-identifier-alignment.md)、[ADR 0015](0015-device-link-three-layer-boundary.md)、[ADR 0016](0016-yedall-production-deployment.md)
+
+## 审阅方式
+
+请在本 PR 中按格式回复：D1–D7 `同意 / 不同意（理由）/ 修改为 …`；Open Questions 1–5 逐项给选择。

@@ -27,6 +27,9 @@ GenzLTD 架构决策记录。格式参考 [Michael Nygard ADR](https://cognitect
 | [0012](0012-thomas-identity-unification.md)        | THOMAS 生态身份统一（Supabase 唯一 IdP / 稳定主键注入 / 网关唯一验签点） | Accepted |
 | [0013](0013-cross-system-isolation-boundary.md)    | 跨系统隔离边界（L0–L4 评级 / 四类边界 × 六维矩阵 / 密钥优先）            | Accepted |
 | [0014](0014-uuid-identifier-alignment.md)         | 标识符与 UUID 口径（对照 GB/T 17969.8-2024 的现状盘点与分阶段对齐）      | Accepted |
+| [0015](0015-device-link-three-layer-boundary.md)   | device-link 三层角色边界、协议真源与跨仓对拍门禁（真源/权威向量/CI）      | Proposed（门禁化） |
+| [0016](0016-yedall-production-deployment.md)      | YeDall 生产部署形态（方案 A 三 TLS 端口、`api.yedall.com`、M0 阻断项）     | Proposed（门禁化） |
+| [0017](0017-device-identity-and-credentials.md)   | device-link 设备身份与凭证（`short_id` 非凭证、设备密钥、绑定/撤销）       | Proposed（门禁化） |
 | [治理清单](free-plan-governance-notes.md)          | GenzLTD GitHub Free 计划：治理能力清单（免费 vs 付费增强）             | 参考     |
 | [隔离清单](isolation-boundary-notes.md)            | 隔离边界：现状快照与待办（**会过期，非决策记录**）                       | 参考     |
 
@@ -43,6 +46,7 @@ GenzLTD 架构决策记录。格式参考 [Michael Nygard ADR](https://cognitect
 - **dsh-bridle / 内部 RAG 插件**：以 ADR 0011（Accepted）为准——冻结产品化；本机工作记忆探针（门控 pin SHA + 落地点名）；裸 hybrid 不当证据；记忆写入仍走 cortex（ADR-0003），不复活 ADR-0009 的 Agent loop 承诺
 - **身份认证统一**：以 ADR 0012（**Accepted**，2026-10-10 签署生效）为准——Supabase 为唯一 IdP；网关唯一验签点（JWKS/ES256 + HS256 双轨）；`X-User-Id` 用稳定主键 `sha256(supabase_uid)`；跨端关联键 `email_hash` 无真实邮箱时为 `None`（**不造假值**）；口径争议走该 ADR 的 Amendment，不在实现 PR 辩论
 - **隔离边界**：以 ADR 0013（**Accepted**，2026-10-16 由组织 owner Accept 生效）为准——采用 L0–L4 评级；一条边界的等级以其**最弱一维**计（非平均值）；修复优先级 **密钥 > 日志 > 数据 > 网络**；任何"已隔离"结论必须附取证。自 Accept 起，据此改动实现须附该 ADR 要求的取证
+- **device-link 线**：以 ADR 0015（Proposed，门禁化）为准——`ImartOS/docs/device-link-v1.md` 为唯一真源、`device-link-v1.vectors.json` 为权威向量、`check_device_link_contract.py --require-all` 为 CI 门禁；部署形态见 ADR 0016、设备身份见 ADR 0017。评审材料源头为 `YeDall3.0.1` PR #1（`docs/PRODUCTIZATION_GUIDANCE.md` + `LOCAL_SIMULATION_ENV.md`）
 - **Evidence**：`lab-genz-brain-m2` 测试、`genz-gate` CI 日志；支付以 `looma-zervi` `origin/main` 为准，未入库工作区不作 ADR 证据
 
 ## Links
@@ -52,3 +56,4 @@ GenzLTD 架构决策记录。格式参考 [Michael Nygard ADR](https://cognitect
 - 远程 Codespace：[ADR-0005](0005-remote-codespace-development.md) → devcontainer 模板位于 `GenzLTD/Tatha/.devcontainer/`
 - docs 仓 Codespace：[ADR-0006](0006-docs-governance-codespace.md) → devcontainer 模板位于 `GenzLTD/docs/.devcontainer/`
 - 隔离边界：[ADR-0013](0013-cross-system-isolation-boundary.md) → 四类边界（用户级 / 环境 / 主体与云 / 仓）× 六维矩阵；现状取证与待办见 [`isolation-boundary-notes.md`](isolation-boundary-notes.md)
+- device-link 线：[ADR-0015](0015-device-link-three-layer-boundary.md)（角色边界 + 真源 + 对拍门禁）· [ADR-0016](0016-yedall-production-deployment.md)（YeDall 生产部署形态）· [ADR-0017](0017-device-identity-and-credentials.md)（设备身份与凭证）

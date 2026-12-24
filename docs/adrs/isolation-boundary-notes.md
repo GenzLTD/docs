@@ -2,7 +2,7 @@
 
 - **对象**: GenzLTD 组织 · 四类隔离边界（B1 用户级 / B2 环境 / B3 主体与云 / B4 仓）
 - **性质**: **参考件 —— 状态会过期，不是决策记录。** 决策一律以 [ADR 0013](0013-cross-system-isolation-boundary.md) 为准
-- **取证日期**: 2026-10-11（本机 `GenzLTD_org_backup_github` 快照核读）
+- **取证日期**: 2026-10-11（本机 `GenzLTD_org_backup_github` 快照核读）；**2026-12-24 增补**：device-link 线（YeDall3.0.1 + EMQX + 设备密钥）→ 见 §五
 - **目的**: 让 owner / 成员快速对齐——每条边界现在到底处于哪一级、哪一维最弱、下一步修什么
 
 ---
@@ -113,3 +113,53 @@ gh api repos/GenzLTD/docs/actions/runs/<run_id>/jobs
 > **纪律**：任何新增的"已隔离"结论，都必须在本文件登记一条与之匹配的取证命令或 `文件:行` 引用。**没有取证的结论不进本表。**
 >
 > **同样适用于"设施已生效/门禁已就位"一类结论** —— 2026-10-11 巡检即发现：`CODEOWNERS 已生效` 与 `CI 为唯一守门人` 两条既有表述，在 Free + 私有仓的现实下均需降级为「文件就位，但无法强制 / 间歇可用」（见 B4）。**"文件存在"不等于"约束生效"。**
+
+---
+
+## 五、device-link 线现状快照（2026-12-24 取证）
+
+> 对象：`GenzLTD/YeDall3.0.1`（`f684d55`）三服务 + EMQX 8883 + 设备侧（`ai-passport-pilot` / `m5stack-cores3-lite` / `ImartOS`）。
+> 决策依据：[ADR 0013](0013-cross-system-isolation-boundary.md)（等级取**最弱一维**）；部署/阻断项裁决见 [ADR 0016](0016-yedall-production-deployment.md)；设备身份缺口见 [ADR 0017](0017-device-identity-and-credentials.md)。
+> 取证来源：`YeDall3.0.1/docs/LOCAL_SIMULATION_ENV.md`（`dcd7138`，下称 LSE）§4.2/§4.3/§6/§7；`docs/PRODUCTION_DEPLOY_PLAN.md`（`c67954a`）；仓库实读。
+
+### 5.1 现状（按 ADR 0013 六维）
+
+| 维度 | 现状 | 等级/判定 | 证据 |
+|---|---|---|---|
+| 密钥 | compose **明文** `JWT_SECRET: yedall-dev-jwt-secret-change-in-prod`；仿真环境用 `sim-*` 测试值；**设备侧无密钥** | **L1（最弱一维 → 整条线 L1）** | `infra/docker/docker-compose.yml:132,207`；`PRODUCTION_DEPLOY_PLAN.md:36`；LSE §4.2 |
+| 身份 | 用户 token 由 `iot-auth-service` 自签（`jsonwebtoken`）；结果接口已加 JWT + `short_id` 归属校验（`DEVICE_LINK_REQUIRE_AUTH`）；设备无凭证 | L1（用户身份与 ADR 0012 关系未定；设备身份演示级） | `backend/services/iot-auth-service/src/services/jwt.rs`；`YeDall3.0.1@f684d55` `handlers/device_link.rs` |
+| 数据 | 5432/6379/27017 **未映射宿主机端口**（正面）；但无 migration 的库快速登录 500（schema 双源漂移） | L1（隔离靠编排，schema 未收敛） | LSE §6「PostgreSQL、Redis、Mongo 无宿主机端口映射」；LSE §7；`PRODUCTION_DEPLOY_PLAN.md` §1.1-2 |
+| 网络出口 | **CORS 允许任意来源**；8883 为 EMQX **默认自签**；`tls internal`（本机 Caddy）；ACME / 生产 DNS 未验证 | L0/L1（网络维未收口） | LSE §7 `Access-Control-Allow-Origin: *`；LSE §4.3；`PRODUCTION_DEPLOY_PLAN.md:40`（`allow_origin(Any)` / `CorsLayer::permissive()`） |
+| 日志审计 | **未取证** | — | 本轮未取证，不得外推 |
+| 时序配额 | 结果接口已加限流（30 req/min，超限 429） | 正面 | `YeDall3.0.1@f684d55` commit message 与 `device_link.rs` |
+
+**评级结论**：按 ADR 0013 D1「最弱一维」，**device-link 线当前为 L1** → 一律**不得**对外表述为「已隔离」「可对外试用」；PG §10.3 的 go/no-go 未满足。
+
+### 5.2 待办（按 ADR 0013 D4 优先级：密钥 > 日志 > 数据 > 网络）
+
+| # | 边界 | 动作 | 优先级 | 前置 |
+|---|---|---|---|---|
+| DL1 | 密钥 | compose 明文 `JWT_SECRET` 改环境变量注入 + fail-closed（ADR 0016 D7-B3） | **P0 密钥** | 无 |
+| DL2 | 密钥 | 设备密钥/凭证机制（ADR 0017 D3），撤销与轮换 | **P0 密钥** | ADR 0017 Accept |
+| DL3 | 网络 | CORS 收口为显式白名单（ADR 0016 D8） | P1 网络 | 无 |
+| DL4 | 网络 | 8883 正式证书 + 设备 ACL（ADR 0016 D5/D7） | P1 网络 | ACME 可达 |
+| DL5 | 数据 | init SQL 与 migrations 收敛唯一真源（ADR 0016 D7-B2） | P1 数据 | 无 |
+| DL6 | 日志 | 补取证：审计日志是否按 user_id 分账、保留期与脱敏 | P1 日志 | 无 |
+| DL7 | 身份 | `iot-auth-service` 与 ADR 0012 的关系二选一（ADR 0017 D6） | P1 身份 | ADR 0012 owner 裁定 |
+
+### 5.3 复现命令
+
+```bash
+# DL1 —— compose 明文密钥（预期命中 2 处）
+grep -n 'JWT_SECRET' infra/docker/docker-compose.yml
+
+# DL3 —— CORS 是否仍 permissive
+grep -rn 'allow_origin(Any)\|CorsLayer::permissive' backend/services/*/src
+
+# DL4 —— 8883 证书（仿真环境：EMQX 默认自签，LSE §4.3；生产以 openssl s_client 复核）
+openssl s_client -connect api.yedall.com:8883 -servername api.yedall.com </dev/null 2>/dev/null | grep -E 'issuer|subject'
+
+# DL5 —— schema 双源（两套 migrations 并存）
+ls infra/postgres/init backend/services/iot-auth-service/migrations
+```
+
