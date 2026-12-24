@@ -57,6 +57,27 @@
 
 ---
 
+## Amendment A1：device-link v1.2（设备凭证增量，2026-12-25）
+
+按 D2「版次升级（v1.2+）必须在本 ADR 追加 Amendment（版本号 + sha + 日期）」追加：
+
+- **版本**：device-link **v1.2**（wire `v` 仍 = `1`）
+- **日期**：2026-12-25
+- **真源基线（候选 sha）**：`GenzLTD/ImartOS@d63b8ed`（分支 `feat/device-link-device-auth`）；权威向量 `docs/device-link-v1.vectors.json` sha256(LF) = `88496b6f04a0e86258222126b130b4ed0c1f815527d24a5fd1f085c3d7f434c4`（5949 B）。**最终 sha 以真源合并提交为准**，合并后回填本行。
+- **变更摘要**（设备凭证增量，承接 ADR 0017 D3/D4 裁定 P-256）：
+  - `hello_ack.d` 增 `pubkey`（未压缩 P-256，`04‖X‖Y` 65B hex）、`pubkey_algo`（`ecdsa-p256-sha256`）、`device_id`（可选，指纹）。
+  - 新增 `challenge` / `challenge_ack`（challenge/nonce 在场证明）。
+  - `device-link-v1.vectors.json` 增 `identity_vectors`（RFC 6979 A.2.5 P-256 测试私钥、确定性 DER）与 `challenge_bind` 帧。
+  - 详见 `ImartOS/docs/device-link-device-auth.md`。
+- **兼容规则**：
+  - wire `v` 保持 `1`；能力由 `hello.d.proto` 携带 `2` 协商（`proto:[1,2]`），`hello_ack.d.proto` 回显。
+  - **仅当双方 `proto` 均含 `2`** 才交换身份消息；旧端（无 `2`）行为与 v1.1 **逐字节不变**、**不发送 `challenge`**。
+  - 未协商时收到未知类型按既有 `err`（§3.6）处理；身份消息不改变 `LinkState`。
+- **发布与同步（路线2）**：v1.2 合入前**先**开 `ai-passport-pilot` 消费仓同步 PR（逐字节覆盖 `tests/vectors/device-link-v1.vectors.json` + 更新 `SOURCE.txt` 的 sha 与来源提交），使其 CI 绿；再合真源 ImartOS；随后 `m5stack-cores3-lite`、`PlanetX-harmony` 同步。合入避开每日 `02:17 UTC` 漂移巡检窗口。
+- **前置**：ADR 0017 的 OQ2/D3 已裁定 P-256（见 0017「OQ2/D3 算法裁定（2026-12-25）」）。
+
+---
+
 ## 冻结口径表（Accept 后生效）
 
 | 项 | 口径 |

@@ -33,7 +33,7 @@
 
 - **D1（身份分层）**：**用户身份**沿用 ADR 0012（Supabase IdP、网关验签、`X-User-Id = sha256(supabase_uid)`）；**设备身份**独立（设备密钥对）；两者在 YeDall 侧**只以「绑定关系」关联**（`user_id ↔ short_id/device_id`）。绑定动作必须同时满足：已验签的用户态 + 设备在场证明（设备私钥签名的一次性 challenge）。
 - **D2（`short_id` 定位不变）**：维持 ADR 0014 D6 + `f684d55` 源码注释的口径 —— `short_id` 仅作查找/路由/展示句柄，**不得单独作为身份凭证或授权依据**；BLE 广播名 `Passport-XXXX` 同理。任何以 `short_id` 代替鉴权的接口按缺陷处理。
-- **D3（设备密钥模型，建议）**：
+- **D3（设备密钥模型，建议）**（**算法已于 2026-12-25 裁定为 ECDSA P-256，见「OQ2/D3 算法裁定」**）：
   - 算法：**Ed25519**（如组织有国密诉求另议 SM2，见 OQ2）；
   - 生成/保存：配号时**设备侧生成私钥、永不出设备**；后端只登记公钥（另存 `sha256(pubkey)` 短指纹供人工核对）；
   - 生命周期：配号 → 登记公钥 → 配对批准 → 正常鉴权 → **撤销**（deny list，立即可作废）→ **轮换**（撤销 + 重新登记）；
@@ -64,6 +64,33 @@
 > 「唯一验签点」在 THOMAS 域指 `zervi-rust/api-gateway`；在 YeDall 域指其域内前置 `edge-auth` 边界（见 ADR 0017 D6-2）。**每个域仅有一个可信验签边界，任何域的下游服务均不自行验签，只信任网关注入头。**
 
 ---
+
+## OQ2/D3 算法裁定（2026-12-25）
+
+> 关闭 Open Questions 第 2 项与 D3 的算法子项。**本裁定不改变本 ADR 的 `Proposed` 状态**（其余 Accept 门禁仍须独立交付）。
+
+**裁定**：设备签名算法 = **ECDSA P-256（secp256r1）+ SHA-256（RFC 6979 确定性 k），DER 编码**。**不选 Ed25519 / SM2。**
+
+**立论（端侧硬件取证，承接「端侧 P-256 spike」`ai-passport-pilot@4d00a8f`）**：
+
+| 能力 | ESP32-C3（ai-passport，量产目标） | ESP32-S3（M5StickS3） |
+|---|---|---|
+| Ed25519 签名硬件 | ❌ 无 | ❌ 无 |
+| ECDSA P-256 | ✅ 已启用（`SECP256R1` / `ECDSA_C` / `ECDSA_DETERMINISTIC`） | ✅ |
+| 大数硬件加速 | ✅ `MBEDTLS_HARDWARE_MPI` | ✅ |
+| DS 数字签名外设 | ✅ `SOC_DS_SIGNATURE_MAX_BIT_LEN=3072` | ✅（4096） |
+| Flash 加密 / SecureBoot V2 | ✅ | ✅ |
+| 真机实测（C3，软件 P-256） | 生成/持久化/签名/自验 OK；指纹稳定 `4f2eaa2c1793f5ff`；单次签名 ~156ms | 待测 |
+
+- C3/S3 **均无 Ed25519 硬件**；坚持 Ed25519 只能纯软件（慢、占体积），不符合「私钥永不出硅 + 量产可用」。SM2 无硬件支持且非国际通用，暂不选。
+- 两芯片均有 **DS 外设 + efuse**，P-256 可做到私钥非导出；MVP 先用加密 NVS 过渡（已证），量产切 DS + efuse。
+
+**签名口径（与契约增量一致，禁止跑偏）**：
+- `digest = SHA-256("dlink-auth-v1\n" + nonce_lower + "\n" + ctx)`，**直接以该 32B digest 作为 ECDSA 消息摘要（禁止二次哈希）**。
+- 验签**接受任意有效 DER（含 high-s，不强制 low-s）**；固定 DER 向量只约束软件参考实现，DS 外设真机以验签/互验为准。
+- 详见 `ImartOS/docs/device-link-device-auth.md` §4.2 与 `device-link-v1.vectors.json#identity_vectors`。
+
+**签字**：`szpeter2026`（组织 Admin，2026-12-25）。
 
 ## Accept 门禁 / 复核触发点
 
@@ -111,7 +138,7 @@
 ## Open Questions
 
 1. **私钥载体**：MCU 内建密钥保护（Flash 读保护）、外置安全元件（如 ATECC608A 类），还是先固件 NVS + 读保护过渡？
-2. **算法**：Ed25519 还是 SM2？
+2. **算法**：~~Ed25519 还是 SM2？~~ **已裁定：ECDSA P-256（secp256r1）+ SHA-256（RFC 6979 确定性 k）** —— 见本 ADR「OQ2/D3 算法裁定（2026-12-25）」。
 3. **配号签发路径**：BLE provisioning、USB，还是厂家预置？
 4. **设备本地数据分级**：profile tags、事件账本属 ADR 0002 的 `L0_PII` / L1 / 公开哪一级？能否落盘、能否出境？（判定依据可引 `lab-genz-brain-m2` 的 64 矩阵 —— 引用，不搬代码）
 5. **绑定主键**：`users.id`（A 类 UUIDv4）还是 ADR 0012 的 `external_id` / principal 映射？*按 D6-4(3) 已收口*：采用 0012 用户身份映射（`supabase_uid` / `X-User-Id`），不用 YeDall 本地 `users.id`；迁移细节见「D6=(a) 执行前置」#5。
