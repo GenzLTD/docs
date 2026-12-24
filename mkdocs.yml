@@ -46,6 +46,9 @@ nav:
   - ADR 0012: adrs/0012-thomas-identity-unification.md
   - ADR 0013: adrs/0013-cross-system-isolation-boundary.md
   - ADR 0014: adrs/0014-uuid-identifier-alignment.md
+  - ADR 0015: adrs/0015-device-link-three-layer-boundary.md
+  - ADR 0016: adrs/0016-yedall-production-deployment.md
+  - ADR 0017: adrs/0017-device-identity-and-credentials.md
   - 施工单 0012 身份统一: impl/0012-identity-unification-workorder.md
   - 治理清单: adrs/free-plan-governance-notes.md
   - 隔离边界清单: adrs/isolation-boundary-notes.md
