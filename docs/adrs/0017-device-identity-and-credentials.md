@@ -34,15 +34,15 @@
 - **D1（身份分层）**：**用户身份**沿用 ADR 0012（Supabase IdP、网关验签、`X-User-Id = sha256(supabase_uid)`）；**设备身份**独立（设备密钥对）；两者在 YeDall 侧**只以「绑定关系」关联**（`user_id ↔ short_id/device_id`）。绑定动作必须同时满足：已验签的用户态 + 设备在场证明（设备私钥签名的一次性 challenge）。
 - **D2（`short_id` 定位不变）**：维持 ADR 0014 D6 + `f684d55` 源码注释的口径 —— `short_id` 仅作查找/路由/展示句柄，**不得单独作为身份凭证或授权依据**；BLE 广播名 `Passport-XXXX` 同理。任何以 `short_id` 代替鉴权的接口按缺陷处理。
 - **D3（设备密钥模型，建议）**（**算法已于 2026-12-25 裁定为 ECDSA P-256，见「OQ2/D3 算法裁定」**）：
-  - 算法：**Ed25519**（如组织有国密诉求另议 SM2，见 OQ2）；
+  - 算法：**ECDSA P-256（secp256r1）+ SHA-256（RFC 6979 确定性 k），DER 编码**（2026-12-25 裁定，见「OQ2/D3 算法裁定」；不选 Ed25519 / SM2）；
   - 生成/保存：配号时**设备侧生成私钥、永不出设备**；后端只登记公钥（另存 `sha256(pubkey)` 短指纹供人工核对）；
   - 生命周期：配号 → 登记公钥 → 配对批准 → 正常鉴权 → **撤销**（deny list，立即可作废）→ **轮换**（撤销 + 重新登记）；
   - 载体：见 OQ1（嵌入式密钥保护 / 安全元件 / 固件 NVS + 读保护）。
-- **D4（防重放）**：每个会话一次 `challenge/nonce`，设备签名覆盖 `session + nonce + payload_hash`；消息 `m` 维持 ADR 0014 D2 的边界（**单次 BLE 连接内唯一、可回绕、不持久化**），不得当幂等键或跨连接 nonce。
+- **D4（防重放）**：每个会话一次 `challenge/nonce`，设备签名覆盖 v1.2 约定的 preimage（`dlink-auth-v1\n` + `nonce_hex_lower` + `\n` + `ctx`，见 `ImartOS/docs/device-link-device-auth.md` §4.2）；消息 `m` 维持 ADR 0014 D2 的边界（**单次 BLE 连接内唯一、可回绕、不持久化**），不得当幂等键或跨连接 nonce。
 - **D5（边界）**：设备**不持有云端 token**（PG §2.1）；设备→云的验证在网关/后端完成；手机端（ImartOS）不代持设备私钥，只做转发与展示。
 - **D6（与 ADR 0012 的关系 —— 裁定：(a) 收编）**：YeDall 用户身份线收编至 ADR 0012，不设独立身份主权。
 
-  - **D6-1 唯一 IdP**：用户身份由 Supabase（ADR 0012）唯一签发；YeDall `iot-auth-service` 不再自签第二类用户 token，不新建独立 users 身份源。设备身份（D1/D3 的 Ed25519 密钥对）仍为独立域，二者仅以绑定关系关联；本裁定不削弱设备侧安全模型。
+  - **D6-1 唯一 IdP**：用户身份由 Supabase（ADR 0012）唯一签发；YeDall `iot-auth-service` 不再自签第二类用户 token，不新建独立 users 身份源。设备身份（D1/D3 的 P-256 设备密钥对）仍为独立域，二者仅以绑定关系关联；本裁定不削弱设备侧安全模型。
   - **D6-2 域内唯一验签边界**：YeDall 域内设**唯一验签边界**——前置独立 **`edge-auth` 反向代理 / 中间件**（或在 Caddy 前挂带 JWT 验签模块的组件），负责 ADR 0012 token 家族验签（Supabase JWKS / ES256 优先 + 过渡 HS256 回落 + fail-closed）、计算并注入 `X-User-Id = sha256(supabase_uid)`；下游服务不自行验签、只信任网关注入头。**stock Caddy OSS 的 `reverse_proxy` 不具备 JWT/JWKS/ES256 验签与 `sha256(sub)` 注入能力，不得直接充当验签点**。推荐拓扑：Caddy（TLS 终止 / ACME，保 ADR 0016 D5）→ `edge-auth`（内网 HTTP，按 8101/8102/8103 分流并验签注入）→ `3001/3002/3003`；本项不要求 YeDall 流量穿过 `zervi-rust/api-gateway`，与 ADR 0016 D1 三 TLS 端口形态兼容。
   - **D6-3 过渡双轨**：既有自签 HS256 仅作 ADR 0012 对存量 looma token 同型的过渡双轨，须在 YeDall 验收文档登记到期日与清理责任人；到期后恢复单轨 fail-closed。
   - **D6-4 配套口径**：(1) 对 ADR 0012 冻结口径表「验签点」一行配**解释性说明（Interpretive Note）**，记于本 ADR 下方，**不动 ADR 0012 正文**（若日后改为正式 Amendment 条文，因 0012 已 Accept + 冻结 + `szjason72` 会签，须 `szjason72` 一同会签）；(2) ADR 0016 D7-B3 联动改写为「JWKS URL 与过渡 HS256 密钥均 fail-closed，禁用 `change-in-prod` 明文」，并同步修正其实码行号 `132,207` → `132,168,209`；(3) 设备绑定主键按 OQ5 采用 0012 用户身份映射（`supabase_uid` / `X-User-Id`），不使用 YeDall 本地 `users.id`。
@@ -115,7 +115,7 @@
 | 8 | CORS 配置（`allow_origin(Any)` / `CorsLayer::permissive()`） | 返回 `*` | 显式来源白名单 | 0016 D8、ADR 0013 L1→升级 |
 | 9 | `ImartOS/docs/device-link-v1.md:110` + `device-link-v1.vectors.json` | `entry_url` 示例仍是 `https://api.szbolent.com/...` | 按 0016 D2 对齐 `https://api.yedall.com:8101`，走 0015 D2 真源 PR 同步四仓 | 0016 Accept gate 4、0015 D2 |
 
-完成 1–8 后，0017 gate 1（伪造设备 / 重放 / 旧密钥 / 越权绑定四类攻击脚本，写入 YeDall 与 ImartOS 验收文档）、gate 2（Ed25519 生命周期文档 + 真源 PR）、gate 4（`short_id` 非凭证在真源、PG、0017 三处一致）方可逐条勾销；0015 D5 的 `CONTRACT_READ_TOKEN` 与 runner 配额属独立平台前置，不因 D6=(a) 自动解决。
+完成 1–8 后，0017 gate 1（伪造设备 / 重放 / 旧密钥 / 越权绑定四类攻击脚本，写入 YeDall 与 ImartOS 验收文档）、gate 2（P-256 密钥生命周期文档 + 真源 PR）、gate 4（`short_id` 非凭证在真源、PG、0017 三处一致）方可逐条勾销；0015 D5 的 `CONTRACT_READ_TOKEN` 与 runner 配额属独立平台前置，不因 D6=(a) 自动解决。
 
 **复核触发点**
 
