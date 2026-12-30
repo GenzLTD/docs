@@ -1,6 +1,6 @@
 # ADR 0018: 本地验证基线、跨仓双向分工与端口分配
 
-- **Status**: **Proposed** —— 本 PR 只提请组织 Owners 裁决，不请求 Accept
+- **Status**: **Accepted**（2026-12-31，Owners：`szpeter2026` / `zervi-genz`）
 - **Date**: 2026-12-30
 - **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `szjason72`）
 - **Drafted-by**: AI 辅助起草（承接 [ADR 0015](0015-device-link-three-layer-boundary.md) D5 跨仓对拍门禁与 D7 台账义务）
@@ -160,3 +160,18 @@
 请在本 PR 中按格式回复：D1–D6 逐条 `同意 / 不同意（理由）/ 修改为 …`；Open Questions 1–5 逐项给选择。
 
 **特别需要 Owners 拍板的三处**：D2-1/OQ1（双机分工的具体清单）、D4-2/OQ2（`jobfirst-slice` 是否改默认端口）、D3-2（5433 释放后 pgvector 能力的落点是否需要额外方案）。
+
+---
+
+## Owner 裁决（2026-12-31，Owners：`szpeter2026` / `zervi-genz`）
+
+**Status → Accepted**。D1–D6 按原文采纳；Open Questions 逐项裁定如下：
+
+| 项 | 裁定 |
+|---|---|
+| OQ1 双机分工 | 分工按**任务/PR 归属**，不按机器锁仓：谁起头谁负责推 PR，另一机做对拍复核（D2-1「两机各持三仓、各跑一遍」保留）。当前默认侧重：Mac 侧（`8bt8rcrg95-coder`）主责 docs/ADR 与 ImartOS 契约真源；华为机（`szjason72`）主责固件（`ai-passport-pilot` / `m5stack-cores3-lite`）与真机联调。 |
+| OQ2 `jobfirst-slice` 默认端口 | **同意改为 3008**，另开小 PR 修改 `jobfirst-slice-service/src/main.rs:154` 默认值（本 ADR 不含代码改动）。 |
+| OQ3 8020 归属 | **撤回预留**：无既有出处，D4 表改为「未分配」；任何服务认领前须先回填 D4 表。 |
+| OQ4 D1 台账落点 | **同意**在 `GenzLTD/docs` 建固定台账文件 `docs/local-baseline-ledger.md`，每次对拍追加；建文件另开 PR。 |
+| OQ5 v1.2 复核触发点 | 以「v1.1 协议面验收闭环 **且** 跨仓门禁 `--require-vectors` 开启后为绿」为复核触发点。 |
+| D3-2 pgvector 落点 | 同意默认不拉 Docker `pgvector`、统一 ServBay `127.0.0.1:5432`；需要 pgvector 时按需临时启用容器（端口绑回环、用 5433、台账注明）。 |
