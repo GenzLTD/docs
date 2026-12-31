@@ -64,3 +64,29 @@
 4. **`entry_url` 示例域冲突**：ADR 0017 checklist #9 的 `https://api.yedall.com:8101` 示例与当前场景域/边界表/106 的 `https://api.szbolent.com` 不一致；本轮按 v1.1 不阻塞，**v1.2 开工前需 Owners 明确裁定**，暂列 Open Question。
 5. **ImartOS 华为侧未提交改动**：同意华为侧按仓提交 PR（`DeviceLinkPage.ets` + 边界/阻塞文档）；合并前需过自检/构建与 `check_device_link_contract.py` 门禁；Mac 侧仅审阅，不代提。
 6. **106 收尾**：验收证据（三牌屏幕实拍/日志）收齐后由 Mac 关闭场次（`POST /v1/jobfair/events/86f2ddf4-.../close`）；`defc` 旧签到记录暂保留（无删除接口，作历史审计）。
+
+## 2026-12-31 · 华为侧收尾回填
+
+### 1. 固件统一（华为机执行，Mac 登记）
+
+| 设备 | 固件 | 身份 / 验证 |
+|---|---|---|
+| COM5 | `ai-passport-pilot@188e9f8`（`Compile time: Dec 31 2026 21:07:43`） | `BP01A7K2` / `Passport-A7K2`（只写 app 分区，NVS 身份保留） |
+| COM6 | `ai-passport-pilot@188e9f8` | `BP02C9M4` / `Passport-C9M4`（只写 app 分区，NVS 身份保留） |
+| COM7 | `ai-passport-pilot@188e9f8` | `BP03F6P8` / `Passport-F6P8`（全量擦除烧录 + `setid`） |
+| COM4 | `m5stack-cores3-lite@main@16c4054`（重新构建并上传） | 重启后 `peers=3/3`、三牌 `state=3`、`info` 非空（已入场·未绑定）；`wifi=WL_CONNECTED`，`base = http://106.52.73.17`（临时 IP 口径） |
+
+### 2. 契约门禁与证据（华为侧实跑，Mac 登记）
+
+- 干净 LF 工作树 `--require-all --require-vectors`：**99 checks, 0 failed, 0 skipped**；真源/消费仓向量 sha256 `88496b6f04a0` 一致。
+- `ImartOS tools/check_boundary_doc_evidence.py --scope doc`：**99/99 assertions passed**。
+- Windows CRLF 风险：已由 Mac 在 `PlanetX-harmony@feat/device-link-cloud-view-and-vectors` 补 `.gitattributes`（`docs/device-link-v1.vectors.json text eol=lf`，提交 `6677797`）并推送。
+- 验收证据文档：`ImartOS/docs/device-link-v1-acceptance-evidence-2026-12-31.md`。
+- ImartOS PR：分支 `fix/device-link-passport-view-host` @ `2f56974`（`DeviceLinkPage.ets` 优先走 106 `passport/view`、边界表 §12、blocked-items §2.4、验收证据文档）；PR 创建链接：`https://github.com/GenzLTD/ImartOS/pull/new/fix/device-link-passport-view-host`。
+
+### 3. 场次与剩余待办
+
+- 106 场次已由 Mac 关闭：`POST /v1/jobfair/events/86f2ddf4-19e6-48f2-924b-795b489b9c8e/close` → 200，`status=closed`。
+- 待办：三张牌物理屏幕显示“AI Passport 牌机联调专场 · 入场 / 13:50 或 13:52 入场”的实拍照片需现场补入证据（串口日志已确认渲染）；补拍若需重新取数，需评估重开场次（注意关闭场次会撤销 active 会话）。
+- 待办：四个 Mac PR（PlanetX-harmony / m5stack-cores3-lite / zervi-rust / docs）与 ImartOS PR 合并后，在默认分支复核一次 `--require-vectors` 门禁（目标 99/99 绿）。
+
