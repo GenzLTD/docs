@@ -50,6 +50,7 @@ nav:
   - ADR 0016: adrs/0016-yedall-production-deployment.md
   - ADR 0017: adrs/0017-device-identity-and-credentials.md
   - ADR 0018: adrs/0018-local-verification-baseline-and-port-allocation.md
+  - 本地跨仓验证基线台账: local-baseline-ledger.md
   - 施工单 0012 身份统一: impl/0012-identity-unification-workorder.md
   - 治理清单: adrs/free-plan-governance-notes.md
   - 隔离边界清单: adrs/isolation-boundary-notes.md
