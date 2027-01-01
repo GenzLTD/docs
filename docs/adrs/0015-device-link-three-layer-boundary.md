@@ -1,6 +1,8 @@
 # ADR 0015: device-link 三层角色边界、协议真源与跨仓对拍门禁
 
-- **Status**: **Proposed（门禁化）** —— 见本文开头「Accept 门禁 / 复核触发点」；本 PR 只提请审阅，不请求 Accept
+- **Status**: **Accepted**
+- **Accepted**: 2027-01-01
+- **Accept evidence**: [ImartOS run 53120829786](https://github.com/GenzLTD/ImartOS/actions/runs/53120829786)，三个 job 全部 success，`Cross-repo contract (--require-all)` 已在 ImartOS CI 运行通过
 - **Date**: 2026-12-24
 - **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `szjason72`）
 - **Drafted-by**: AI 辅助起草（据 `GenzLTD/YeDall3.0.1` PR #1，分支 `docs/productization-guidance`，`dcd7138`）
@@ -91,17 +93,19 @@
 
 ---
 
-## Accept 门禁 / 复核触发点
+## Accept 记录 / Amendment 触发点
 
-**Accept 门禁（须全部满足）**
+**Accept 记录（2027-01-01）**
 
-1. ImartOS 的 CI 已运行 `check_device_link_contract.py --require-all` 且为绿（附 run 链接）。
-2. PG 的评审结论与异议已回写本 ADR（或在本 PR 逐条回复 D1–D8）。
-3. ADR 0016 / 0017 已进入 Proposed（同一批或下一批 PR）。
+- 门禁 1 已满足：ImartOS run [53120829786](https://github.com/GenzLTD/ImartOS/actions/runs/53120829786) 的 `Cross-repo contract (--require-all)` job 为 success。
+- 门禁 2 已承接：评审结论与裁定记录在 ADR 0017 的「OQ2/D3 算法裁定（2026-12-25）」和「ADR 0012 owner 裁定签字」；本 ADR 不存在未回写异议。
+- 门禁 3 已满足：ADR 0016 / 0017 已进入 Proposed（落地 PR #84 同批）。
+- 本 ADR 的协议真源、权威向量与跨仓 CI 门禁已冻结为 Accepted。
+- Phase 0 的链路可用性、五仓真机交付和各仓验收状态仍按本文 D6 与各仓验收文档单独判定，本 ADR 的 Accepted 不替代实现门禁。
 
-**复核触发点（防止无限悬置）**
+**Amendment / Superseded 触发点**
 
-- Phase 0 完成或 **2027-01-31**（先到先复）复核一次；届时若门禁 1 仍未满足，本 ADR 转 Superseded 或撤回，不再维持 Proposed。
+- 若实施证据不再成立或门禁失效，本 ADR 走 Amendment / Superseded，不静默维持失效口径。
 - 若消费仓出现第二个常量真源，立即触发本 ADR 的 Amendment（不静默改口径）。
 
 ---
@@ -119,12 +123,12 @@
 | R1 | 把「97 checks 绿」读成「产品可交付」（与 ADR 0010「ADR 已合进 docs ≠ 微信已能收款」同型） | D6 写死：完成状态只记在验收文档；本 ADR 不改状态 |
 | R2 | 门禁挂在 ImartOS，但改动常发生在消费仓（ai-passport / m5），「红在别处、发现得晚」 | 消费仓 PR 模板引用本 ADR；可选加每日定时对拍（OQ2） |
 | R3 | 跨仓凭据用个人全域 PAT → 违反 ADR 0013 密钥维（per-repo token；禁个人 PAT 全域授权） | 只用只读 fine-grained token 或 GitHub App（OQ1） |
-| R4 | 门禁装上后仍可能因**平台侧未分配 runner** 而红（与 ADR 0013 B4 同型）：2026-12-24 实测 `ImartOS#1` / `YeDall#1` 的 job `runner_name=""`、`steps=[]` | 按本仓 `README.md` 的「平台侧 CI 不可用韧性例外」：PR 内附本地等效证据（`check_device_link_contract.py --require-all` 输出：97 checks, 0 failed, 0 skipped）；组织侧另查 Actions runner 配额 |
+| R4 | 门禁装上后仍可能因**平台侧未分配 runner** 或断言漂移而红（与 ADR 0013 B4 同型）：2026-12-24 实测 `ImartOS#1` / `YeDall#1` 的 job `runner_name=""`、`steps=[]` | 已由 schedule [52938621916](https://github.com/GenzLTD/ImartOS/actions/runs/52938621916) 验证门禁能红：`Boundary registry evidence` 因已删除 softap 分支退出 1；随后 ImartOS#7 修正断言，schedule [53120829786](https://github.com/GenzLTD/ImartOS/actions/runs/53120829786) 的三个 job 均分配 runner 并 success |
 
 ## Open Questions（请审阅人逐项回复）
 
 1. **跨仓只读凭据**：fine-grained PAT（仅 `contents:read`：ImartOS / ai-passport-pilot / m5stack-cores3-lite / PlanetX-harmony）存为 `CONTRACT_READ_TOKEN`，还是 GitHub App installation token？（ADR 0013 密钥维不允许个人全域 PAT）
-2. **触发面**：仅 ImartOS 的 PR/push，还是加每日定时对拍（消费仓变更当天未必有人动 ImartOS）？
+2. **触发面**：已按每日定时对拍落地；workflow cron 配置为 `17 2 * * *`（每天 02:17 UTC），GitHub 派发可能延迟，当前证据 run [53120829786](https://github.com/GenzLTD/ImartOS/actions/runs/53120829786) 于 09:42Z 起跑（同类 2026-12-31 schedule run 52938621916 于 09:20Z 起跑）。
 3. **真源升版**：v1.2+ 是否必须要求本 ADR 的 Amendment？*建议*：必须，一行即可（版本号 + sha + 日期）。
 4. **范围选择权**：PG §9.2（NFC vs 二维码）与 §9.5（高资源实验板场景）由谁定？*建议*：产品/架构负责人提案、owner 拍板；本 ADR 不预设。
 
@@ -153,5 +157,5 @@
 
 ## 审阅方式
 
-请在本 PR 中按格式回复：D1–D8 `同意 / 不同意（理由）/ 修改为 …`；Open Questions 1–4 逐项给选择；PG §9 归属表是否有错配。无异议后由组织 Admin 按流程将 Status 记为 Accepted。
+评审已于 2026-12-24/25 完成：D1–D8 的裁定、D3 算法及 D6 (a)/(b) 归属见本 ADR、[ADR 0017](0017-device-identity-and-credentials.md) 与 [ADR 0012](0012-thomas-identity-unification.md) 的相关裁定。2027-01-01 由组织成员按已满足的 Accept 门禁将 Status 记录为 Accepted（docs PR 合并人：`8bt8rcrg95-coder`）；本文保留后续 Amendment / Superseded 触发纪律。
 

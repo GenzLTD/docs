@@ -7,6 +7,7 @@
 - **Consulted**: [ADR 0013](0013-cross-system-isolation-boundary.md)（隔离边界与取证）· [ADR 0015](0015-device-link-three-layer-boundary.md)（device-link 角色与真源）· `YeDall3.0.1/docs/PRODUCTION_DEPLOY_PLAN.md` @ `f684d55` · `YeDall3.0.1/docs/LOCAL_SIMULATION_ENV.md` @ `dcd7138`
 - **Tags**: yedall, deployment, tls, ports, cors, secrets, fail-closed, m0
 - **最近核实现网日期**: 2026-12-24（快照见 [`isolation-boundary-notes.md`](isolation-boundary-notes.md) §五）
+- **最近现网核对**: 2026-12-30（`api.szbolent.com` 生产接口可达、443 通、`/j/` 已交付）
 
 ---
 
@@ -36,6 +37,17 @@
 - **D8（CORS 收口）**：现状 `allow_origin(Any)` / `CorsLayer::permissive()`（`PRODUCTION_DEPLOY_PLAN.md:40`，LSE §7 复现 `*`）→ 必须改为显式来源白名单。属 ADR 0013 的「网络出口」维。
 - **D9（隔离等级与取证）**：本线现状 **L1**（最弱一维 = 密钥：明文 JWT + 设备无密钥）。任何「已隔离 / 可对外试用」的结论必须附 ADR 0013 要求的取证；快照落在 [`isolation-boundary-notes.md`](isolation-boundary-notes.md) §五。
 - **D10（回滚纪律）**：仅当数据库兼容旧应用时才允许回滚；部署前用 `docker compose --env-file .env.prod -f docker-compose.prod.yml config` 校验。
+
+---
+
+## Amendment A1：现网域名与密钥状态核对（2026-12-30）
+
+本 Amendment 只补充现网事实，不改写上文的 D1–D10 决策；后续代码或部署变更仍须另行执行相应 gate。
+
+- **现网域名事实**：截至 2026-12-30，106 生产机的 `api.szbolent.com` 接口已交付，HTTPS 443 可达；`/j/` 页面文件随 deploy-106 交付（本轮未在本机取得 HTTP 200 证据）。该接口由现网 looma-zervi 提供，非 YeDall 8101–8103；该域名对应现网 looma-zervi 生产接口，不作为本文已冻结的 YeDall 生产域名裁定。
+- **域名裁定状态**：D2 原文的 `api.yedall.com` 仍为本文 Proposed 决策，不因现网 `api.szbolent.com` 事实自动转为 Accepted。是否将 YeDall 生产域名改为现网接口或保留方案 A 须进入新的 Open Question 裁定。
+- **M0 阻断项现状（待修）**：`infra/docker/docker-compose.yml` 中仍有三处 `yedall-dev-jwt-secret-change-in-prod` 明文；`embed-dev-kit/.env.example:21` 另有一处。因此 Accept 门禁第 2 条仍未满足，`grep -rn 'change-in-prod'` 在 compose 中仍不为零，本文不得进入 Accepted。
+- **证据边界**：本记录以域名可达性、备案交付和 `/j/` 站点文件交付为现网事实；未取得 `/j/` 的 HTTP 200 证据，不替代 YeDall 正式证书、DNS、Caddy/ACME 和真机验收。
 
 ---
 
