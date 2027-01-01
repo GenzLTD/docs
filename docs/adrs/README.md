@@ -31,6 +31,7 @@ GenzLTD 架构决策记录。格式参考 [Michael Nygard ADR](https://cognitect
 | [0016](0016-yedall-production-deployment.md)      | YeDall 生产部署形态（方案 A 三 TLS 端口、`api.yedall.com`、M0 阻断项）     | Proposed（门禁化） |
 | [0017](0017-device-identity-and-credentials.md)   | device-link 设备身份与凭证（`short_id` 非凭证、设备密钥、绑定/撤销）       | Proposed（门禁化） |
 | [0018](0018-local-verification-baseline-and-port-allocation.md) | 本地验证基线、跨仓双向分工与端口分配 | Accepted（2026-12-31） |
+| [0019](0019-jobfair-personalized-booths.md)       | jobfair 展位牌个性化推荐（身份绑定、求职意愿与 hub 侧选择）          | Proposed |
 | [治理清单](free-plan-governance-notes.md)          | GenzLTD GitHub Free 计划：治理能力清单（免费 vs 付费增强）             | 参考     |
 | [隔离清单](isolation-boundary-notes.md)            | 隔离边界：现状快照与待办（**会过期，非决策记录**）                       | 参考     |
 
@@ -49,6 +50,7 @@ GenzLTD 架构决策记录。格式参考 [Michael Nygard ADR](https://cognitect
 - **隔离边界**：以 ADR 0013（**Accepted**，2026-10-16 由组织 owner Accept 生效）为准——采用 L0–L4 评级；一条边界的等级以其**最弱一维**计（非平均值）；修复优先级 **密钥 > 日志 > 数据 > 网络**；任何"已隔离"结论必须附取证。自 Accept 起，据此改动实现须附该 ADR 要求的取证
 - **device-link 线**：以 ADR 0015（Proposed，门禁化）为准——`ImartOS/docs/device-link-v1.md` 为唯一真源、`device-link-v1.vectors.json` 为权威向量、`check_device_link_contract.py --require-all` 为 CI 门禁；部署形态见 ADR 0016、设备身份见 ADR 0017。评审材料源头为 `YeDall3.0.1` PR #1（`docs/PRODUCTIZATION_GUIDANCE.md` + `LOCAL_SIMULATION_ENV.md`）
 - **本地验证基线与端口**：以 ADR 0018（**Accepted**，2026-12-31）为准——对拍前先 `fetch`、声明分支、记五列台账（仓/分支/HEAD/工作区/门禁结果）；本地数据库统一 ServBay PG `127.0.0.1:5432`（同实例不同库，释放 Docker pgvector 的 5433）；端口按 0018 D4 表分配，本地常驻仅 ServBay 基础服务、Docker 按需启用且端口绑回环。协议面本期锁 v1.1，v1.2 保持 draft
+- **展位牌个性化**：以 ADR 0019（**Proposed**，2027-01-01，供研讨执行）为准——通用 `/booths` 仅证明云到牌链路；实地玩法必须按 `short_id → active bind → 同意 → 意愿/星途匹配` 做差异化候选，106 出事实候选、M5 按 peer 选择并记录参与度、牌机仍只渲染；改造前不得宣称可实地放量
 - **Evidence**：`lab-genz-brain-m2` 测试、`genz-gate` CI 日志；支付以 `looma-zervi` `origin/main` 为准，未入库工作区不作 ADR 证据
 
 ## Links
