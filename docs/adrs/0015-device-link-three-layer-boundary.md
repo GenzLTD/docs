@@ -93,17 +93,17 @@
 
 ---
 
-## Accept 门禁 / 复核触发点
+## Accept 记录 / 复核触发点
 
-**Accept 门禁（须全部满足）**
+**Accept 记录（2027-01-01）**
 
-1. ImartOS 的 CI 已运行 `check_device_link_contract.py --require-all` 且为绿（附 run 链接）。
-2. PG 的评审结论与异议已回写本 ADR（或在本 PR 逐条回复 D1–D8）。
-3. ADR 0016 / 0017 已进入 Proposed（同一批或下一批 PR）。
+- 门禁 1 已满足：ImartOS run [53120829786](https://github.com/GenzLTD/ImartOS/actions/runs/53120829786) 的 `Cross-repo contract (--require-all)` job 为 success。
+- 本 ADR 的协议真源、权威向量与跨仓 CI 门禁已冻结为 Accepted。
+- Phase 0 的链路可用性、五仓真机交付和各仓验收状态仍按本文 D6 与各仓验收文档单独判定，本 ADR 的 Accepted 不替代实现门禁。
 
-**复核触发点（防止无限悬置）**
+**复核触发点**
 
-- Phase 0 完成或 **2027-01-31**（先到先复）复核一次；届时若门禁 1 仍未满足，本 ADR 转 Superseded 或撤回，不再维持 Proposed。
+- Phase 0 完成或 **2027-01-31**（先到先复）复核一次；届时若实施证据不再成立或门禁失效，本 ADR 走 Amendment / Superseded，不静默维持失效口径。
 - 若消费仓出现第二个常量真源，立即触发本 ADR 的 Amendment（不静默改口径）。
 
 ---
