@@ -2,7 +2,7 @@
 
 - **Status**: **Proposed（门禁化）** —— 见「Accept 门禁 / 复核触发点」；本 PR 只提请审阅，不请求 Accept
 - **Date**: 2026-12-24
-- **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `szjason72`）
+- **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `szjason72` / `xiajason`）
 - **Drafted-by**: AI 辅助起草（据 `YeDall3.0.1/docs/PRODUCTION_DEPLOY_PLAN.md`，`c67954a`，以及 PR #1 `LOCAL_SIMULATION_ENV.md`，`dcd7138`）
 - **Consulted**: [ADR 0013](0013-cross-system-isolation-boundary.md)（隔离边界与取证）· [ADR 0015](0015-device-link-three-layer-boundary.md)（device-link 角色与真源）· `YeDall3.0.1/docs/PRODUCTION_DEPLOY_PLAN.md` @ `f684d55` · `YeDall3.0.1/docs/LOCAL_SIMULATION_ENV.md` @ `dcd7138`
 - **Tags**: yedall, deployment, tls, ports, cors, secrets, fail-closed, m0
