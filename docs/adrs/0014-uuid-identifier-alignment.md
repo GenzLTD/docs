@@ -2,7 +2,7 @@
 
 - **Status**: **Accepted**（2026-12-22 组织 Admin 审阅通过：`szpeter2026` APPROVE 并合入 main；按 `adrs/README.md`，Admin 单人 Accept 即生效）
 - **Date**: 2026-12-22
-- **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `szjason72` / `xiajason`）
+- **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `8bt8rcrg95-coder`）
 - **Drafted-by**: `zervi-genz`
 - **Consulted**: [ADR 0012](0012-thomas-identity-unification.md)（身份统一）· [ADR 0013](0013-cross-system-isolation-boundary.md)（跨系统隔离边界）· GB/T 17969.8-2024 · 五仓与 12 月三个新仓的源码/契约现状（取证日期 2026-12-22）
 - **Tags**: uuid, identifier, gb-t-17969.8-2024, iso-iec-9834-8, contracts, interoperability, conformance
@@ -170,7 +170,7 @@
 ### 阶段 0 · 审阅与 Accept（已完成：2026-12-22）
 
 1. 提交本 ADR 为 **Proposed** PR（`GenzLTD/docs`），组织成员逐条审阅 D1–D7 与 Open Questions。
-2. 由组织 Admin（`szpeter2026` / `zervi-genz` / `szjason72` / `xiajason`）决定是否 Accept；有分歧先改 ADR 文稿，不在实现 PR 里争论。
+2. 由组织 Admin（`szpeter2026` / `zervi-genz` / `8bt8rcrg95-coder`）决定是否 Accept；有分歧先改 ADR 文稿，不在实现 PR 里争论。
 3. **完成标志**：ADR Status 改为 Accepted（或记录否决/修订意见）。
 
 ### 阶段 1 · 契约定稿（Accept 后第 1 周）

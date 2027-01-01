@@ -2,7 +2,7 @@
 
 - **Status**: **Proposed（门禁化）** —— 见本文开头「Accept 门禁 / 复核触发点」；本 PR 只提请审阅，不请求 Accept
 - **Date**: 2026-12-24
-- **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `szjason72` / `xiajason`）
+- **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `8bt8rcrg95-coder`）
 - **Drafted-by**: AI 辅助起草（据 `GenzLTD/YeDall3.0.1` PR #1，分支 `docs/productization-guidance`，`dcd7138`）
 - **Consulted**: [ADR 0001](0001-lab-wukong-canonical.md)（真源/消费双仓模型）· [ADR 0013](0013-cross-system-isolation-boundary.md)（取证纪律）· [ADR 0014](0014-uuid-identifier-alignment.md)（D6 设备侧标识符）· `YeDall3.0.1/docs/PRODUCTIZATION_GUIDANCE.md` · `YeDall3.0.1/docs/LOCAL_SIMULATION_ENV.md` · `ImartOS/docs/device-link-v1.md`（v1.1）· `ImartOS/tools/check_device_link_contract.py`
 - **Tags**: device-link, ble, imartos, ai-passport, m5stack, planetx, yedall, single-source, conformance, ci-gate

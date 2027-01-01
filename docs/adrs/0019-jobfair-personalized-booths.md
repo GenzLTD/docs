@@ -2,7 +2,7 @@
 
 - **Status**: **Accepted**（2027-01-01，Owners：`szpeter2026` / `zervi-genz`；D2 / D3 以文末「Owner 裁决」修订为准）
 - **Date**: 2027-01-01
-- **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `szjason72` / `xiajason`）
+- **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `8bt8rcrg95-coder`）
 - **Drafted-by**: 华为机侧（`szjason72`，真机联调方）
 - **Consulted**: [ADR 0015](0015-device-link-three-layer-boundary.md)（三层角色/协议真源）· [ADR 0017](0017-device-identity-and-credentials.md)（设备身份与凭证，v1.2 draft）· [ADR 0018](0018-local-verification-baseline-and-port-allocation.md)（本地基线/双机分工）· `ImartOS/docs/device-link-v1.md`（v1.1）· `ai-passport-pilot/feature/passport-pilot/docs/three-layer-role-contract.zh_CN.md`（v0.2.3 §2.2）· `looma-zervi@53f273e`（PR #76 `/booths`）· 华为机本地 M5/三牌联调实测
 - **Tags**: jobfair, booth, personalization, device-link, m5-hub, looma, privacy, consent, adr-0015, adr-0017

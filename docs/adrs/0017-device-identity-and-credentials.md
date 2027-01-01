@@ -2,7 +2,7 @@
 
 - **Status**: **Proposed（门禁化）** —— 见「Accept 门禁 / 复核触发点」；本 PR 只提请审阅，不请求 Accept
 - **Date**: 2026-12-24
-- **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `szjason72` / `xiajason`）
+- **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `8bt8rcrg95-coder`）
 - **Drafted-by**: AI 辅助起草（承接 [ADR 0014](0014-uuid-identifier-alignment.md) D6 与 `device-link-v1.md:51` 的「须另立 ADR」）
 - **Consulted**: [ADR 0012](0012-thomas-identity-unification.md)（Supabase 唯一 IdP / 网关唯一验签点）· [ADR 0014](0014-uuid-identifier-alignment.md)（D2 C 类 / D6 设备侧）· [ADR 0015](0015-device-link-three-layer-boundary.md)（真源与门禁）· `ImartOS/docs/device-link-v1.md` v1.1 · `YeDall3.0.1/docs/PRODUCTIZATION_GUIDANCE.md` §4.1 P0 / §4.3 P0 / §9.3–9.4 · `YeDall3.0.1@f684d55` 的 `device_link.rs`
 - **Tags**: device-identity, credentials, short-id, device-key, binding, revocation, replay, yedall, adr-0012

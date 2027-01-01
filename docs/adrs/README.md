@@ -7,7 +7,7 @@ GenzLTD 架构决策记录。格式参考 [Michael Nygard ADR](https://cognitect
 - 文件名：`NNNN-短标题.md`（四位序号，单调递增）
 - 状态：`Proposed` → `Accepted` → `Superseded`（被新 ADR 取代时 **不可改原文**，只链到新 ADR）
 - 存放：`GenzLTD/docs/adrs/`
-- Owner：组织 Admin（`szpeter2026`、`zervi-genz`、`szjason72`、`xiajason`）Accept；Member 可提 Proposed
+- Owner：组织 Admin（`szpeter2026`、`zervi-genz`、`8bt8rcrg95-coder`）Accept；Member 可提 Proposed
 
 ## 索引
 
