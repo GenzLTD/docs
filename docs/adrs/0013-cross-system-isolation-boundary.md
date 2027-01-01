@@ -2,7 +2,7 @@
 
 - **Status**: **Accepted**（2026-10-16 由组织 owner Accept；Admin 单人 Accept 即生效）
 - **Date**: 2026-10-11
-- **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `szjason72`）Accept；Member 可提 Proposed（按 `adrs/README.md` 规则，Admin **单人 Accept 即生效**）
+- **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `8bt8rcrg95-coder`）Accept；Member 可提 Proposed（按 `adrs/README.md` 规则，Admin **单人 Accept 即生效**）
 - **Drafted-by**: `szjason72`（ADR 起草主线，见 `.github/CODEOWNERS`：`/docs/adrs/` → `@szjason72 @xiajason`）
 - **Consulted**: [ADR 0012](0012-thomas-identity-unification.md)（对偶命题）· [ADR 0002](0002-l0-pii-sg-deny-policy.md)（L0 分级词根）· [ADR 0008](0008-docs-single-source-site.md)（文档单真源）· 本机组织仓快照取证（2026-10-11，见下「现状取证」）· `looma-zervi/.env.example` · `looma-zervi/backend/src/api/auth/supabase_auth.py`
 - **Tags**: isolation, boundary, multi-tenant, secrets, cross-repo, cross-cloud, evidence, docs-ssot

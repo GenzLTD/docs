@@ -2,7 +2,7 @@
 
 - **Status**: **Accepted**（2026-12-31，Owners：`szpeter2026` / `zervi-genz`）
 - **Date**: 2026-12-30
-- **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `szjason72`）
+- **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `8bt8rcrg95-coder`）
 - **Drafted-by**: AI 辅助起草（承接 [ADR 0015](0015-device-link-three-layer-boundary.md) D5 跨仓对拍门禁与 D7 台账义务）
 - **Consulted**: [ADR 0015](0015-device-link-three-layer-boundary.md)（真源 / 97 checks 门禁 / HEAD 台账）· [ADR 0017](0017-device-identity-and-credentials.md)（device-auth v1.2 现状）· `four-machine-sg017-align.md`（四机三仓对齐金标准）· `thomas-v34-sim-runbook.md`（「华为机 = szpeter-Win」机器命名）· `docs/Nazha归口-ServBay承载方案.md` §3.1（既有端口占用）· `zervi-rust` 源码（`api-gateway/src/main.rs` 路由端口）· `looma-zervi/backend/.env`（PG/FLASK 端口口径）
 - **Tags**: local-baseline, cross-repo-alignment, port-allocation, servbay, contract-gate, imartos, adr-0015
