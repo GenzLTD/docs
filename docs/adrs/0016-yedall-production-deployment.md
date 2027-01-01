@@ -44,7 +44,7 @@
 
 本 Amendment 只补充现网事实，不改写上文的 D1–D10 决策；后续代码或部署变更仍须另行执行相应 gate。
 
-- **现网域名事实**：截至 2026-12-30，106 生产机的 device-link 接口已落在 `api.szbolent.com`，HTTPS 443 可达，`/j/` 路径已交付。该域名对应现网 looma-zervi 生产接口，不作为本文已冻结的 YeDall 生产域名裁定。
+- **现网域名事实**：截至 2026-12-30，106 生产机的 `api.szbolent.com` 接口已交付，HTTPS 443 可达；`/j/` 页面文件随 deploy-106 交付（本轮未在本机取得 HTTP 200 证据）。该接口由现网 looma-zervi 提供，非 YeDall 8101–8103；该域名对应现网 looma-zervi 生产接口，不作为本文已冻结的 YeDall 生产域名裁定。
 - **域名裁定状态**：D2 原文的 `api.yedall.com` 仍为本文 Proposed 决策，不因现网 `api.szbolent.com` 事实自动转为 Accepted。是否将 YeDall 生产域名改为现网接口或保留方案 A 须进入新的 Open Question 裁定。
 - **M0 阻断项现状（待修）**：`infra/docker/docker-compose.yml` 中仍有三处 `yedall-dev-jwt-secret-change-in-prod` 明文；`embed-dev-kit/.env.example:21` 另有一处。因此 Accept 门禁第 2 条仍未满足，`grep -rn 'change-in-prod'` 在 compose 中仍不为零，本文不得进入 Accepted。
 - **证据边界**：本记录以域名可达性、备案交付与 `/j/` 路径交付为现网事实，不替代 YeDall 正式证书、DNS、Caddy/ACME 和真机验收。
