@@ -1,6 +1,6 @@
 # ADR 0019: jobfair 展位牌个性化推荐 —— 身份绑定、求职意愿与 hub 侧选择
 
-- **Status**: **Proposed（供研讨执行）**
+- **Status**: **Accepted**（2027-01-01，Owners：`szpeter2026` / `zervi-genz`；D2 / D3 以文末「Owner 裁决」修订为准）
 - **Date**: 2027-01-01
 - **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `szjason72`）
 - **Drafted-by**: 华为机侧（`szjason72`，真机联调方）
@@ -182,3 +182,52 @@ GET /v1/jobfair/passport/booths?short_id=<short_id>&event_id=<event_id>
 - `m5stack-cores3-lite@16c4054` + 本地未提交 `/booths` 原型；`ImartOS/docs/device-link-v1.md` v1.1
 - `ImartOS/docs/device-domain-scenario-boundary.md` v0.2（边界登记表）
 - [ADR 0013](0013-cross-system-isolation-boundary.md) · [ADR 0014](0014-uuid-identifier-alignment.md) · [ADR 0015](0015-device-link-three-layer-boundary.md) · [ADR 0017](0017-device-identity-and-credentials.md) · [ADR 0018](0018-local-verification-baseline-and-port-allocation.md)
+
+---
+
+## Owner 裁决（2027-01-01，Owners：`szpeter2026` / `zervi-genz`）
+
+**Status → Accepted（按本节修订 D2 / D3 后生效；其余 D 项按原文采纳，OQ1–OQ8 逐项裁定）。** 复核依据：106 现网（验收场 `e24d0ccc-9f17-4aed-869e-45cc7bf71fd5` 的 `/booths` 200、返回 12 展位）与 `looma-zervi@da1531c` 实码。本节与原文冲突处，以本节为准。
+
+### 一、对原文的修订（实施以此为准）
+
+| 项 | 原文与实码不符之处 | Owner 修订 |
+|---|---|---|
+| D2 身份链 | `passport/view` 当前逻辑是「按 `checked_in_at DESC` 取该 `short_id` 最新一条签到」，**不过滤 `bind_status='active'`**（`jobfair_event_routes.py:838-845`）；直接照搬会把 superseded / revoked 的旧绑定当成有效身份 | 个性化端点只能认 `jobfair_checkins` 中 `bind_status='active'` 的绑定行，且 `short_id + event_id + user_id` 三者同场一致；`user_id` 取自该 active bind 行，不取「最新 check-in」 |
+| D2 同意判定 | 原文只说「用户同意 `jobseeker_core`」，未定判定口径；只查单行 `consents` 会漏掉按父包授权的情况 | 必须走 `ConsentManager.check(user_id, 'jobseeker_core')`（`thomas_core/compliance/consent.py:205`，含父包命中与历史子项聚合判定），不得手写单行查询 |
+| D3 排序来源 ① | 「求职窗口 target role / city / type」**无字段支撑**：`seeking_sessions` 只有 `user_id / status / started_at / ended_at / event_id`（`seeking.py:35-41`），没有 target role / city / type | 删除该来源；主源改为**直接复用 `event_fit` 既有投影**：`_resolve_fit_resume` + `_fit_tokens` + `_load_event_jobs`（`jobfair_event_routes.py:59/461/475`，`event_fit` 已带 `@require_auth` + `@require_consent("jobseeker_core")`，见 955-960）——在线简历文本 × 本场岗位 token 重合，纯本地、零外呼、可复现；只把入参从登录用户换成 `short_id → active bind → user_id` |
+| D3 排序来源 ② | `match_report_items` **无 `company_id` / `job_id`**，只有 `company_name` / `job_title` 文本（`product_schema.sql:566-586`） | 次源保留 `match_report_items`，但限定为**按 `company_name` 精确命中本场企业**（命中即前置，未命中不硬凑）；删除「收藏/投递/预约」这类未定义口径的来源；`event_id` 必填且必须与 bind 同场；响应加 `Cache-Control: no-store` |
+| D3 风险定性 | 原文以「只返回公共展位事实」作为低风险依据；但**候选排序本身即偏好**（谁排在前面就暴露求职意向） | 风险按「偏好派生」处理，不再以「只返回公共事实」消解：限流与凭据不得后置（见 OQ1 / OQ7） |
+| D3 枚举面 | `short_id` 仅 4-hex（65,536 空间），且 106 `api.szbolent.com` 443 的 `location /v1/` 块目前**没有任何 `limit_req`**（仅默认站 looma.conf 有 `looma_api 10r/s`） | 新端点上线的同时必须在本站 `/v1/` 补限流；这是 OQ1 内测期的前置条件，不是「以后再说」 |
+| D4 M5 原型 | `m5stack-cores3-lite@16c4054` 只有 `fetchViewFrom106`；含 `g_boothCache` 的 `/booths` 原型仅在本地未提交 | 验收前必须先提交进 `m5stack-cores3-lite` 并带 host tests；未入库原型不作验收证据（沿用 ADR 0018 Evidence 纪律） |
+
+### 二、D1–D6 裁决
+
+| 项 | 裁决 |
+|---|---|
+| D1 目标与边界 | **同意原文**：106 唯一权威、M5 选择与组装、牌机哑终端、`short_id` 非凭证；不改 BLE / 牌机固件 / `device-link-v1`。 |
+| D2 身份与同意前置链 | **同意，按上表两条修订执行**（active bind 行 + `ConsentManager.check`）。 |
+| D3 106 只读派生端点 | **同意新增独立路径** `GET /v1/jobfair/passport/booths?short_id=&event_id=`；排序按上表修订；`/booths` 保持公开通用不变；`personalized:false` 一律通用回退。 |
+| D4 M5 hub 改造 | **同意原文**（per-peer cache key=`event_id + short_id`、60s TTL、选择/校验仍在 hub、§2.2 参与度日志、`kind=jobfair.nearby`、三牌串行刷新），附加：原型先入库带 host tests。 |
+| D5 验收与测试数据 | **同意原文**：本地仿真先行（3 个不同用户 → 3 组不同候选，至少两组不同）→ 三牌 `result_ack shown=true` 且至少两组 `lines` 不同 → 106 真机验收并记台账。 |
+| D6 范围与发布 | **同意原文**：仅场景域只读派生 + M5 选择/下发 + 测试；`looma-zervi` 与 `m5stack-cores3-lite` 各自独立 PR；不动 `ImartOS` / `PlanetX-harmony`。 |
+
+### 三、Open Questions 逐项裁定
+
+| 项 | 裁定 |
+|---|---|
+| OQ1 访问控制 | **分阶段**：内测期仅对 event 级开关开启的场次生效 + 本站 `/v1/` 限流（写入 `scripts/nginx/api.szbolent.com.conf` 443 块）+ 审计日志（`event_id / short_id / 结果码`，≤30 天）；**公网正式放量前必须补 hub 服务凭据**——先做 header `X-Jobfair-Hub-Key` + 环境变量注入即可，不必等完整 v1.2 凭据体系。 |
+| OQ2 排序主数据源 | **主源 = `event_fit` 现有 token 重合投影**（复用 `_resolve_fit_resume / _fit_tokens / _load_event_jobs`）；**次源 = `match_report_items` 按 `company_name` 精确命中本场企业**；不实时调星途接口、不调 LLM；两者皆无 → `personalized:false`。 |
+| OQ3 端点命名 / 形态 | **同意新增独立路径** `/v1/jobfair/passport/booths`；`/booths` 不接收 `short_id`、保持公开不变。 |
+| OQ4 匿名访客 | **不做**：匿名 visitor 无 `user_id`、无同意，一律通用列表。 |
+| OQ5 `kind` | **`jobfair.nearby`**（固件 `device_link_session.c:166` 已接受，无需改协议/固件）。 |
+| OQ6 测试数据 | **Owner 审批 + 独立测试场**，不混真实场次；写入前备份 `looma.db`；三牌三账号 + 同意 + 简历/意愿数据；结束关场并回填记录。 |
+| OQ7 隔离分级 | 定级 **偏好派生·低敏**：不落库、不下 BLE；响应仅 `booth_no + short_name`（`reason_code` 若保留只到 M5 为止，不写日志明细、不下发）；日志只记 `event_id / short_id / 结果码`，**留存 ≤30 天**。 |
+| OQ8 关闭 / 过期 / 撤销 | **同意原文**：`closed`、无 active bind、revoked、superseded、无同意 → 一律 `personalized:false` 通用回退，不泄露失败细节与历史偏好。 |
+
+### 四、落地门禁（Owner 侧验收口径）
+
+1. **`looma-zervi` PR 必带测试**：active bind 断言（superseded / revoked 不命中）；`ConsentManager.check` 缺同意 → `personalized:false`；跨场 `short_id` / `event_id` 拒绝；`personalized:false` 回退通用列表；响应无 PII 字段断言；`Cache-Control: no-store`；本站 `/v1/` 限流已配置。
+2. **`m5stack-cores3-lite` PR 必带**：per-peer cache key、移除 `g_boothCache`、host tests、参与度日志样例（`served_by=hub / peer / personalized / input_bytes / output_bytes / cache`）。
+3. **106 写入测试数据前**：备份 `looma.db`；只建独立测试场；台账记录 `event_id`、三个 `short_id`、三个 `user_id`。
+4. **放量门禁**：未满足 OQ1「公网放量前 hub 凭据」前，个性化端点仅对内测场开启，**不得宣称可实地放量**。
