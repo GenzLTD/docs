@@ -1,6 +1,8 @@
 # ADR 0015: device-link 三层角色边界、协议真源与跨仓对拍门禁
 
-- **Status**: **Proposed（门禁化）** —— 见本文开头「Accept 门禁 / 复核触发点」；本 PR 只提请审阅，不请求 Accept
+- **Status**: **Accepted**
+- **Accepted**: 2027-01-01
+- **Accept evidence**: [ImartOS run 53120829786](https://github.com/GenzLTD/ImartOS/actions/runs/53120829786)，三个 job 全部 success，`Cross-repo contract (--require-all)` 已在 ImartOS CI 运行通过
 - **Date**: 2026-12-24
 - **Deciders**: 组织 Admin（`szpeter2026` / `zervi-genz` / `szjason72`）
 - **Drafted-by**: AI 辅助起草（据 `GenzLTD/YeDall3.0.1` PR #1，分支 `docs/productization-guidance`，`dcd7138`）
