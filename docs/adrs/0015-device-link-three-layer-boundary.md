@@ -123,12 +123,12 @@
 | R1 | 把「97 checks 绿」读成「产品可交付」（与 ADR 0010「ADR 已合进 docs ≠ 微信已能收款」同型） | D6 写死：完成状态只记在验收文档；本 ADR 不改状态 |
 | R2 | 门禁挂在 ImartOS，但改动常发生在消费仓（ai-passport / m5），「红在别处、发现得晚」 | 消费仓 PR 模板引用本 ADR；可选加每日定时对拍（OQ2） |
 | R3 | 跨仓凭据用个人全域 PAT → 违反 ADR 0013 密钥维（per-repo token；禁个人 PAT 全域授权） | 只用只读 fine-grained token 或 GitHub App（OQ1） |
-| R4 | 门禁装上后仍可能因**平台侧未分配 runner** 而红（与 ADR 0013 B4 同型）：2026-12-24 实测 `ImartOS#1` / `YeDall#1` 的 job `runner_name=""`、`steps=[]` | 已被同一仓库 schedule run [53120829786](https://github.com/GenzLTD/ImartOS/actions/runs/53120829786) 消解：三个 job 均分配 runner 并 success；历史平台风险保留为韧性例外记录，不再作为当前状态证据 |
+| R4 | 门禁装上后仍可能因**平台侧未分配 runner** 或断言漂移而红（与 ADR 0013 B4 同型）：2026-12-24 实测 `ImartOS#1` / `YeDall#1` 的 job `runner_name=""`、`steps=[]` | 已由 schedule [52938621916](https://github.com/GenzLTD/ImartOS/actions/runs/52938621916) 验证门禁能红：`Boundary registry evidence` 因已删除 softap 分支退出 1；随后 ImartOS#7 修正断言，schedule [53120829786](https://github.com/GenzLTD/ImartOS/actions/runs/53120829786) 的三个 job 均分配 runner 并 success |
 
 ## Open Questions（请审阅人逐项回复）
 
 1. **跨仓只读凭据**：fine-grained PAT（仅 `contents:read`：ImartOS / ai-passport-pilot / m5stack-cores3-lite / PlanetX-harmony）存为 `CONTRACT_READ_TOKEN`，还是 GitHub App installation token？（ADR 0013 密钥维不允许个人全域 PAT）
-2. **触发面**：已按每日定时对拍落地；ImartOS 的 schedule 在 02:17 UTC 窗口外运行跨仓 `--require-all`（当前证据：run [53120829786](https://github.com/GenzLTD/ImartOS/actions/runs/53120829786)）。
+2. **触发面**：已按每日定时对拍落地；workflow cron 配置为 `17 2 * * *`（每天 02:17 UTC），GitHub 派发可能延迟，当前证据 run [53120829786](https://github.com/GenzLTD/ImartOS/actions/runs/53120829786) 于 09:42Z 起跑（同类 2026-12-31 schedule run 52938621916 于 09:20Z 起跑）。
 3. **真源升版**：v1.2+ 是否必须要求本 ADR 的 Amendment？*建议*：必须，一行即可（版本号 + sha + 日期）。
 4. **范围选择权**：PG §9.2（NFC vs 二维码）与 §9.5（高资源实验板场景）由谁定？*建议*：产品/架构负责人提案、owner 拍板；本 ADR 不预设。
 
@@ -157,5 +157,5 @@
 
 ## 审阅方式
 
-评审已于 2026-12-24/25 完成：D1–D8 的裁定、D3 算法及 D6 (a)/(b) 归属见本 ADR、[ADR 0017](0017-device-identity-and-credentials.md) 与 [ADR 0012](0012-thomas-identity-unification.md) 的相关裁定。2027-01-01 由组织 Admin 按已满足的 Accept 门禁将 Status 记录为 Accepted；本文保留后续 Amendment / Superseded 触发纪律。
+评审已于 2026-12-24/25 完成：D1–D8 的裁定、D3 算法及 D6 (a)/(b) 归属见本 ADR、[ADR 0017](0017-device-identity-and-credentials.md) 与 [ADR 0012](0012-thomas-identity-unification.md) 的相关裁定。2027-01-01 由组织成员按已满足的 Accept 门禁将 Status 记录为 Accepted（docs PR 合并人：`8bt8rcrg95-coder`）；本文保留后续 Amendment / Superseded 触发纪律。
 
